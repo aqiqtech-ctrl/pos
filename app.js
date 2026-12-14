@@ -1,0 +1,533 @@
+// Aqiq Tech POS — app.js (cashier screen)
+// Plain JS + Supabase. Prices, VAT and stock are calculated in the database
+// (create_order); the totals shown here are a preview only.
+
+const { SUPABASE_URL, SUPABASE_ANON_KEY } = window.POS_CONFIG;
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const ORDER_TYPES = {
+  takeaway:   "Takeaway",
+  dine_in:    "Dine-in",
+  drive_thru: "Drive-thru",
+};
+
+const S = {
+  user: null,
+  member: null,        // { business_id, role, full_name }
+  biz: null,
+  branches: [],
+  branch: null,
+  shift: null,
+  categories: [],
+  products: [],
+  addons: {},          // product_id -> [{id,name,name_ar,price}]
+  cat: "all",
+  search: "",
+  cart: [],            // {key, product, qty, addons:[...], note}
+  orderType: "takeaway",
+  lowStockIds: new Set(),
+  lastReceipt: null,
+};
+
+// ---------- tiny helpers ----------
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const money = (n) => Number(n || 0).toFixed(2);
+const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+
+function show(view) {
+  document.querySelectorAll(".view").forEach((v) => v.classList.add("hidden"));
+  $(view).classList.remove("hidden");
+}
+function openModal(id) { $(id).classList.remove("hidden"); }
+function closeModal(id) { $(id).classList.add("hidden"); }
+document.addEventListener("click", (e) => {
+  if (e.target.matches("[data-close]")) e.target.closest(".modal").classList.add("hidden");
+  if (e.target.classList.contains("modal")) e.target.classList.add("hidden");
+});
+
+let toastTimer;
+function toast(msg, kind = "") {
+  const t = $("toast");
+  t.textContent = msg;
+  t.className = "toast " + kind;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.add("hidden"), 3500);
+}
+function errText(e) { return e?.message || e?.error_description || String(e); }
+
+// =====================================================================
+//  AUTH
+// =====================================================================
+let signUpMode = false;
+$("auth-toggle").onclick = (e) => {
+  e.preventDefault();
+  signUpMode = !signUpMode;
+  $("auth-title").textContent = signUpMode ? "Create account" : "Sign in";
+  $("auth-submit").textContent = signUpMode ? "Create account" : "Sign in";
+  $("auth-toggle").textContent = signUpMode ? "Already have an account? Sign in" : "New business? Create an account";
+  $("auth-error").textContent = "";
+};
+
+$("auth-form").onsubmit = async (e) => {
+  e.preventDefault();
+  $("auth-error").textContent = "";
+  const email = $("auth-email").value.trim();
+  const password = $("auth-password").value;
+  const btn = $("auth-submit");
+  btn.disabled = true;
+  try {
+    if (signUpMode) {
+      const { data, error } = await db.auth.signUp({ email, password });
+      if (error) throw error;
+      if (!data.session) {
+        $("auth-error").textContent = "Check your email to confirm the account, then sign in.";
+        return;
+      }
+    } else {
+      const { error } = await db.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+    }
+    await boot();
+  } catch (err) {
+    $("auth-error").textContent = errText(err);
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+document.querySelectorAll(".js-logout").forEach((b) => (b.onclick = async (e) => {
+  e.preventDefault();
+  if (S.cart.length && !confirm("Clear the current order and sign out?")) return;
+  await db.auth.signOut();
+  location.reload();
+}));
+
+// =====================================================================
+//  BOOT: who am I, which business, which shift
+// =====================================================================
+async function boot() {
+  const { data: { user } } = await db.auth.getUser();
+  if (!user) return show("view-auth");
+  S.user = user;
+
+  const { data: members, error } = await db.from("business_members")
+    .select("business_id, role, full_name").eq("user_id", user.id).limit(1);
+  if (error) return toast(errText(error), "err");
+  if (!members.length) return show("view-setup");
+  S.member = members[0];
+
+  const [{ data: biz }, { data: branches }] = await Promise.all([
+    db.from("businesses").select("*").eq("id", S.member.business_id).single(),
+    db.from("branches").select("*").eq("business_id", S.member.business_id).eq("is_active", true).order("is_main", { ascending: false }),
+  ]);
+  S.biz = biz;
+  S.branches = branches || [];
+
+  // resume an open shift if there is one
+  const { data: open } = await db.from("shifts").select("*")
+    .eq("cashier_id", user.id).is("closed_at", null).limit(1);
+  if (open && open.length) {
+    S.shift = open[0];
+    S.branch = S.branches.find((b) => b.id === S.shift.branch_id);
+    return startPos();
+  }
+
+  $("shift-biz").textContent = S.biz.name;
+  $("shift-branch").innerHTML = S.branches.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join("");
+  show("view-shift");
+}
+
+// ---------- create business ----------
+$("setup-form").onsubmit = async (e) => {
+  e.preventDefault();
+  $("setup-error").textContent = "";
+  try {
+    const { data: bizId, error } = await db.rpc("create_business", {
+      p_name: $("s-name").value.trim(),
+      p_name_ar: $("s-name-ar").value.trim() || null,
+      p_business_type: $("s-type").value,
+      p_main_branch: $("s-branch").value.trim(),
+      p_vat_enabled: $("s-vat").checked,
+      p_vat_rate: Number($("s-vat-rate").value || 0),
+      p_vat_mode: $("s-vat-mode").value,
+      p_owner_name: $("s-owner").value.trim() || null,
+    });
+    if (error) throw error;
+    if ($("s-sample").checked) {
+      const { error: e2 } = await db.rpc("load_sample_menu", { p_business_id: bizId });
+      if (e2) toast("Business created, but the sample menu failed: " + errText(e2), "warn");
+    }
+    await boot();
+  } catch (err) {
+    $("setup-error").textContent = errText(err);
+  }
+};
+
+// ---------- open shift ----------
+$("shift-form").onsubmit = async (e) => {
+  e.preventDefault();
+  $("shift-error").textContent = "";
+  const { data, error } = await db.rpc("open_shift", {
+    p_branch_id: $("shift-branch").value,
+    p_opening_cash: Number($("shift-cash").value || 0),
+  });
+  if (error) return ($("shift-error").textContent = errText(error));
+  S.shift = data;
+  S.branch = S.branches.find((b) => b.id === data.branch_id);
+  startPos();
+};
+
+// =====================================================================
+//  POS
+// =====================================================================
+async function startPos() {
+  show("view-pos");
+  $("tb-biz").textContent = S.biz.name;
+  $("tb-branch").textContent = S.branch?.name || "";
+  $("tb-cashier").textContent = (S.member.full_name || S.user.email) + " · shift since " +
+    new Date(S.shift.opened_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  renderOrderTypes();
+  await loadMenu();
+  await refreshLowStock(false);
+}
+
+async function loadMenu() {
+  const bid = S.biz.id;
+  const [cats, prods, pa] = await Promise.all([
+    db.from("categories").select("*").eq("business_id", bid).eq("is_active", true).order("sort_order"),
+    db.from("products").select("*").eq("business_id", bid).eq("is_active", true).order("sort_order"),
+    db.from("product_addons").select("product_id, price_override, addon_options(id,name,name_ar,price,is_active)").eq("business_id", bid),
+  ]);
+  for (const r of [cats, prods, pa]) if (r.error) return toast(errText(r.error), "err");
+
+  S.categories = cats.data;
+  S.products = prods.data;
+  S.addons = {};
+  for (const row of pa.data) {
+    const a = row.addon_options;
+    if (!a || !a.is_active) continue;
+    (S.addons[row.product_id] ||= []).push({
+      id: a.id, name: a.name, name_ar: a.name_ar,
+      price: row.price_override ?? a.price,
+    });
+  }
+  renderCats();
+  renderProducts();
+}
+
+function renderCats() {
+  const all = [{ id: "all", name: "All" }, ...S.categories];
+  $("cats").innerHTML = all.map((c) =>
+    `<button data-cat="${c.id}" class="${S.cat === c.id ? "on" : ""}">${esc(c.name)}${c.name_ar ? ` <span class="ar">· ${esc(c.name_ar)}</span>` : ""}</button>`
+  ).join("");
+  $("cats").querySelectorAll("button").forEach((b) => (b.onclick = () => {
+    S.cat = b.dataset.cat; renderCats(); renderProducts();
+  }));
+}
+
+$("search").oninput = (e) => { S.search = e.target.value.trim().toLowerCase(); renderProducts(); };
+
+function renderProducts() {
+  const list = S.products.filter((p) =>
+    (S.cat === "all" || p.category_id === S.cat) &&
+    (!S.search || p.name.toLowerCase().includes(S.search) || (p.name_ar || "").includes(S.search))
+  );
+  $("products").innerHTML = list.map((p) => `
+    <button class="product" data-id="${p.id}">
+      ${p.image_url ? `<img src="${esc(p.image_url)}" alt="" loading="lazy" />` : ""}
+      ${p.is_combo ? `<span class="tag">Combo</span>` : ""}
+      <span class="n">${esc(p.name)}</span>
+      ${p.name_ar ? `<span class="ar">${esc(p.name_ar)}</span>` : ""}
+      <span class="foot">
+        <span class="price">${money(p.price)}</span>
+        ${p.calories != null ? `<span class="cal">${p.calories} kcal</span>` : ""}
+      </span>
+    </button>`).join("") || `<p class="muted">No items.</p>`;
+  $("products").querySelectorAll(".product").forEach((b) => (b.onclick = () => pickProduct(b.dataset.id)));
+}
+
+function renderOrderTypes() {
+  $("order-types").innerHTML = Object.entries(ORDER_TYPES).map(([k, v]) =>
+    `<button data-t="${k}" class="${S.orderType === k ? "on" : ""}">${v}</button>`).join("");
+  $("order-types").querySelectorAll("button").forEach((b) => (b.onclick = () => {
+    S.orderType = b.dataset.t; renderOrderTypes();
+  }));
+}
+
+// ---------- add-ons modal ----------
+let picking = null;
+function pickProduct(id) {
+  const p = S.products.find((x) => x.id === id);
+  const options = S.addons[id] || [];
+  if (!options.length) return addToCart(p, 1, [], "");
+
+  picking = { product: p, qty: 1, selected: new Set() };
+  $("ma-title").textContent = p.name;
+  $("ma-sub").textContent = money(p.price) + " " + S.biz.currency + (p.name_ar ? " · " + p.name_ar : "");
+  $("ma-note").value = "";
+  $("ma-qty").textContent = "1";
+  $("ma-list").innerHTML = options.map((a) => `
+    <button type="button" class="addon" data-id="${a.id}">
+      <span>${esc(a.name)}${a.name_ar ? `<br><small class="ar">${esc(a.name_ar)}</small>` : ""}</span>
+      <small>${Number(a.price) ? "+" + money(a.price) : "Free"}</small>
+    </button>`).join("");
+  $("ma-list").querySelectorAll(".addon").forEach((b) => (b.onclick = () => {
+    const sel = picking.selected;
+    sel.has(b.dataset.id) ? sel.delete(b.dataset.id) : sel.add(b.dataset.id);
+    b.classList.toggle("on");
+  }));
+  openModal("m-addons");
+}
+$("ma-minus").onclick = () => { picking.qty = Math.max(1, picking.qty - 1); $("ma-qty").textContent = picking.qty; };
+$("ma-plus").onclick  = () => { picking.qty += 1; $("ma-qty").textContent = picking.qty; };
+$("ma-add").onclick = () => {
+  const chosen = (S.addons[picking.product.id] || []).filter((a) => picking.selected.has(a.id));
+  addToCart(picking.product, picking.qty, chosen, $("ma-note").value.trim());
+  closeModal("m-addons");
+};
+
+// ---------- cart ----------
+function addToCart(product, qty, addons, note) {
+  const key = product.id + "|" + addons.map((a) => a.id).sort().join(",") + "|" + note;
+  const existing = S.cart.find((l) => l.key === key);
+  if (existing) existing.qty += qty;
+  else S.cart.push({ key, product, qty, addons, note });
+  renderCart();
+}
+
+const unitPrice = (l) => Number(l.product.price) + l.addons.reduce((s, a) => s + Number(a.price), 0);
+
+function calcTotals() {
+  const sum = round2(S.cart.reduce((s, l) => s + round2(unitPrice(l) * l.qty), 0));
+  const { vat_enabled, vat_rate, vat_mode } = S.biz;
+  const rate = Number(vat_rate);
+  if (!vat_enabled || !rate) return { sub: sum, vat: 0, total: sum };
+  if (vat_mode === "inclusive") {
+    const sub = round2(sum / (1 + rate / 100));
+    return { sub, vat: round2(sum - sub), total: sum };
+  }
+  const vat = round2(sum * rate / 100);
+  return { sub: sum, vat, total: round2(sum + vat) };
+}
+
+function renderCart() {
+  $("cart-empty").classList.toggle("hidden", S.cart.length > 0);
+  $("cart").classList.toggle("hidden", S.cart.length === 0);
+  $("cart").innerHTML = S.cart.map((l, i) => `
+    <div class="line">
+      <span class="n">${esc(l.product.name)}</span>
+      <span class="lt">${money(unitPrice(l) * l.qty)}</span>
+      ${l.addons.length ? `<span class="addons">+ ${l.addons.map((a) => esc(a.name)).join(", ")}</span>` : ""}
+      ${l.note ? `<span class="note">“${esc(l.note)}”</span>` : ""}
+      <div class="qty">
+        <button data-i="${i}" data-d="-1">−</button>
+        <strong>${l.qty}</strong>
+        <button data-i="${i}" data-d="1">+</button>
+        <span class="muted small">× ${money(unitPrice(l))}</span>
+        <button class="rm" data-i="${i}" data-rm>Remove</button>
+      </div>
+    </div>`).join("");
+  $("cart").querySelectorAll("button").forEach((b) => (b.onclick = () => {
+    const i = Number(b.dataset.i);
+    if (b.hasAttribute("data-rm")) S.cart.splice(i, 1);
+    else {
+      S.cart[i].qty += Number(b.dataset.d);
+      if (S.cart[i].qty <= 0) S.cart.splice(i, 1);
+    }
+    renderCart();
+  }));
+
+  const t = calcTotals();
+  const vatOn = S.biz.vat_enabled && Number(S.biz.vat_rate) > 0;
+  $("t-vat-label").textContent = vatOn
+    ? `VAT ${Number(S.biz.vat_rate)}% ${S.biz.vat_mode === "inclusive" ? "(included)" : ""}` : "VAT";
+  $("t-sub").textContent = money(t.sub);
+  $("t-vat").textContent = money(t.vat);
+  $("t-total").textContent = money(t.total) + " " + S.biz.currency;
+  $("btn-pay").disabled = S.cart.length === 0;
+}
+
+$("btn-clear").onclick = () => {
+  if (S.cart.length && !confirm("Clear this order?")) return;
+  clearOrder();
+};
+function clearOrder() {
+  S.cart = [];
+  $("cust-phone").value = "";
+  $("cust-name").value = "";
+  renderCart();
+}
+
+// ---------- payment ----------
+let payMethod = "cash";
+$("btn-pay").onclick = () => {
+  const t = calcTotals();
+  $("mp-total").textContent = money(t.total) + " " + S.biz.currency;
+  $("mp-error").textContent = "";
+  $("mp-tendered").value = "";
+  $("mp-card").value = "";
+  setPayMethod("cash");
+  // quick cash buttons: exact + next round notes
+  const notes = [...new Set([t.total, ...[5, 10, 20, 50, 100, 200, 500].map((n) => Math.ceil(t.total / n) * n)])]
+    .filter((v) => v >= t.total).slice(0, 5);
+  $("mp-quick").innerHTML = notes.map((v) => `<button type="button" data-v="${v}">${money(v)}</button>`).join("");
+  $("mp-quick").querySelectorAll("button").forEach((b) => (b.onclick = () => {
+    $("mp-tendered").value = b.dataset.v; updateChange();
+  }));
+  updateChange();
+  openModal("m-pay");
+};
+$("mp-methods").querySelectorAll("button").forEach((b) => (b.onclick = () => setPayMethod(b.dataset.m)));
+function setPayMethod(m) {
+  payMethod = m;
+  $("mp-methods").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.m === m));
+  $("mp-cash-box").classList.toggle("hidden", m !== "cash");
+  $("mp-mixed-box").classList.toggle("hidden", m !== "mixed");
+  updateChange();
+}
+$("mp-tendered").oninput = updateChange;
+$("mp-card").oninput = updateChange;
+function updateChange() {
+  const total = calcTotals().total;
+  const tendered = Number($("mp-tendered").value || 0);
+  $("mp-change").textContent = money(Math.max(0, tendered - total));
+  $("mp-cash-part").textContent = money(Math.max(0, total - Number($("mp-card").value || 0)));
+}
+
+$("mp-confirm").onclick = async () => {
+  const total = calcTotals().total;
+  $("mp-error").textContent = "";
+  const tendered = Number($("mp-tendered").value || 0);
+  if (payMethod === "cash" && $("mp-tendered").value !== "" && tendered < total) {
+    return ($("mp-error").textContent = "Cash received is less than the total.");
+  }
+  const btn = $("mp-confirm");
+  btn.disabled = true;
+  try {
+    const lines = S.cart.map((l) => ({
+      product_id: l.product.id, qty: l.qty,
+      addon_ids: l.addons.map((a) => a.id), note: l.note || null,
+    }));
+    const { data, error } = await db.rpc("create_order", {
+      p_shift_id: S.shift.id,
+      p_lines: lines,
+      p_order_type: S.orderType,
+      p_payment_method: payMethod,
+      p_card_amount: payMethod === "mixed" ? Number($("mp-card").value || 0) : null,
+      p_customer_phone: $("cust-phone").value.trim() || null,
+      p_customer_name: $("cust-name").value.trim() || null,
+      p_note: null,
+    });
+    if (error) throw error;
+
+    const change = payMethod === "cash" && tendered ? round2(tendered - data.total) : 0;
+    S.lastReceipt = buildReceipt(data, change, tendered);
+    closeModal("m-pay");
+    $("md-no").textContent = "#" + data.order_no;
+    $("md-change").textContent = change > 0 ? `Change to give: ${money(change)} ${S.biz.currency}` : `Total ${money(data.total)} ${S.biz.currency}`;
+    openModal("m-done");
+    clearOrder();
+    refreshLowStock(true);
+  } catch (err) {
+    $("mp-error").textContent = errText(err);
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+// ---------- receipt ----------
+function buildReceipt(order, change, tendered) {
+  const cur = S.biz.currency;
+  const rows = S.cart.map((l) => `
+    <tr><td>${l.qty} × ${esc(l.product.name)}${l.product.name_ar ? `<div class="sub" dir="rtl">${esc(l.product.name_ar)}</div>` : ""}
+      ${l.addons.length ? `<div class="sub">+ ${l.addons.map((a) => esc(a.name)).join(", ")}</div>` : ""}
+      ${l.note ? `<div class="sub">“${esc(l.note)}”</div>` : ""}</td>
+      <td class="r">${money(unitPrice(l) * l.qty)}</td></tr>`).join("");
+  const when = new Date(order.created_at).toLocaleString();
+  return `
+    <div class="c big">${esc(S.biz.name)}</div>
+    ${S.biz.name_ar ? `<div class="c" dir="rtl">${esc(S.biz.name_ar)}</div>` : ""}
+    <div class="c">${esc(S.branch?.name || "")}</div>
+    ${S.biz.vat_number ? `<div class="c sub">VAT No. ${esc(S.biz.vat_number)}</div>` : ""}
+    <hr>
+    <div class="c big">Order #${order.order_no}</div>
+    <div class="c sub">${esc(ORDER_TYPES[S.orderType] || S.orderType)} · ${esc(when)}</div>
+    <hr>
+    <table>${rows}</table>
+    <hr>
+    <table>
+      <tr><td>Subtotal</td><td class="r">${money(order.subtotal)}</td></tr>
+      <tr><td>VAT</td><td class="r">${money(order.vat_amount)}</td></tr>
+      <tr><td><b>Total</b></td><td class="r"><b>${money(order.total)} ${cur}</b></td></tr>
+      ${order.card_amount > 0 ? `<tr><td>Card</td><td class="r">${money(order.card_amount)}</td></tr>` : ""}
+      ${order.cash_amount > 0 ? `<tr><td>Cash</td><td class="r">${money(tendered || order.cash_amount)}</td></tr>` : ""}
+      ${change > 0 ? `<tr><td>Change</td><td class="r">${money(change)}</td></tr>` : ""}
+    </table>
+    <hr>
+    <div class="c">Thank you · شكراً لزيارتكم</div>`;
+}
+$("md-print").onclick = () => {
+  if (!S.lastReceipt) return;
+  $("receipt").innerHTML = S.lastReceipt;
+  window.print();
+};
+
+// ---------- low stock ----------
+async function refreshLowStock(alertNew) {
+  if (!S.branch) return;
+  const { data, error } = await db.from("v_low_stock").select("*").eq("branch_id", S.branch.id);
+  if (error) return;
+  const badge = $("stock-count");
+  badge.textContent = data.length;
+  badge.classList.toggle("hidden", data.length === 0);
+
+  const fresh = data.filter((r) => !S.lowStockIds.has(r.inventory_item_id));
+  if (alertNew && fresh.length) {
+    toast("Low stock: " + fresh.map((r) => `${r.name} (${Number(r.qty)} ${r.unit} left)`).join(", "), "warn");
+  }
+  S.lowStockIds = new Set(data.map((r) => r.inventory_item_id));
+  $("ms-list").innerHTML = data.length
+    ? data.map((r) => `<div class="stock-row"><span>${esc(r.name)}${r.brand ? ` <span class="muted">· ${esc(r.brand)}</span>` : ""}</span>
+        <span><b>${Number(r.qty)}</b> ${esc(r.unit)} <span class="muted small">(alert at ${Number(r.low_stock_threshold)})</span></span></div>`).join("")
+    : `<p class="muted">Everything is above its alert level.</p>`;
+}
+$("btn-stock").onclick = async () => { await refreshLowStock(false); openModal("m-stock"); };
+
+// ---------- close shift ----------
+$("btn-close-shift").onclick = () => {
+  if (S.cart.length) return toast("Finish or clear the current order first.", "warn");
+  $("mc-form").classList.remove("hidden");
+  $("mc-result").classList.add("hidden");
+  $("mc-error").textContent = "";
+  $("mc-cash").value = "";
+  $("mc-notes").value = "";
+  openModal("m-close");
+};
+$("mc-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const { data, error } = await db.rpc("close_shift", {
+    p_shift_id: S.shift.id,
+    p_closing_cash: Number($("mc-cash").value || 0),
+    p_notes: $("mc-notes").value.trim() || null,
+  });
+  if (error) return ($("mc-error").textContent = errText(error));
+  const d = Number(data.difference);
+  const cur = S.biz.currency;
+  $("mc-form").classList.add("hidden");
+  $("mc-result").classList.remove("hidden");
+  $("mc-result").innerHTML = `
+    <div class="summary-row"><span>Orders</span><b>${data.orders}</b></div>
+    <div class="summary-row"><span>Cash sales</span><b>${money(data.cash_sales)} ${cur}</b></div>
+    <div class="summary-row"><span>Card sales</span><b>${money(data.card_sales)} ${cur}</b></div>
+    <div class="summary-row"><span>Opening cash</span><b>${money(data.opening_cash)}</b></div>
+    <div class="summary-row"><span>Expected in drawer</span><b>${money(data.expected_cash)}</b></div>
+    <div class="summary-row"><span>Counted</span><b>${money(data.closing_cash)}</b></div>
+    <div class="summary-row ${d < 0 ? "diff-neg" : d > 0 ? "diff-pos" : ""}"><span>Difference</span><b>${d > 0 ? "+" : ""}${money(d)}</b></div>
+    <div class="modal-actions"><button class="btn primary" id="mc-done">Done</button></div>`;
+  $("mc-done").onclick = () => location.reload();
+};
+
+// ---------- start ----------
+db.auth.onAuthStateChange((event) => { if (event === "SIGNED_OUT") show("view-auth"); });
+boot();

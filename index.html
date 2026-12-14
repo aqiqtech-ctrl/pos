@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>Aqiq POS — Cashier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ============ AUTH ============ -->
+  <section id="view-auth" class="view center">
+    <div class="card narrow">
+      <div class="brand">Aqiq <span>POS</span></div>
+      <h1 id="auth-title">Sign in</h1>
+      <form id="auth-form" autocomplete="on">
+        <label>Email <input type="email" id="auth-email" required autocomplete="username" /></label>
+        <label>Password <input type="password" id="auth-password" required minlength="6" autocomplete="current-password" /></label>
+        <button class="btn primary block" type="submit" id="auth-submit">Sign in</button>
+      </form>
+      <p class="muted small">
+        <a href="#" id="auth-toggle">New business? Create an account</a>
+      </p>
+      <p class="error" id="auth-error"></p>
+    </div>
+  </section>
+
+  <!-- ============ CREATE BUSINESS ============ -->
+  <section id="view-setup" class="view center hidden">
+    <div class="card">
+      <h1>Set up your business</h1>
+      <form id="setup-form" class="grid-2">
+        <label>Business name <input id="s-name" required placeholder="Delamo Fast Food" /></label>
+        <label>Name in Arabic <input id="s-name-ar" dir="rtl" placeholder="ديلامو فاست فود" /></label>
+        <label>Business type
+          <select id="s-type">
+            <option value="restaurant">Restaurant</option>
+            <option value="coffee_shop">Coffee shop</option>
+            <option value="drive_thru">Drive-through window</option>
+            <option value="dine_in">Dine-in</option>
+            <option value="other">Other</option>
+          </select>
+        </label>
+        <label>Main branch name <input id="s-branch" value="Main branch" required /></label>
+        <label class="check"><input type="checkbox" id="s-vat" checked /> Charge VAT</label>
+        <label>VAT rate % <input id="s-vat-rate" type="number" step="0.01" min="0" max="100" value="15" /></label>
+        <label>Menu prices are
+          <select id="s-vat-mode">
+            <option value="inclusive">VAT included</option>
+            <option value="exclusive">VAT added on top</option>
+          </select>
+        </label>
+        <label>Your name <input id="s-owner" /></label>
+        <label class="check span-2"><input type="checkbox" id="s-sample" checked /> Load a sample menu to try the cashier (you can delete it later)</label>
+        <button class="btn primary span-2" type="submit">Create business</button>
+      </form>
+      <p class="error" id="setup-error"></p>
+    </div>
+  </section>
+
+  <!-- ============ OPEN SHIFT ============ -->
+  <section id="view-shift" class="view center hidden">
+    <div class="card narrow">
+      <h1>Open shift</h1>
+      <p class="muted" id="shift-biz"></p>
+      <form id="shift-form">
+        <label>Branch <select id="shift-branch"></select></label>
+        <label>Cash in drawer (SAR) <input id="shift-cash" type="number" step="0.01" min="0" value="0" required /></label>
+        <button class="btn primary block" type="submit">Start selling</button>
+      </form>
+      <p class="small"><a href="#" class="js-logout">Sign out</a></p>
+      <p class="error" id="shift-error"></p>
+    </div>
+  </section>
+
+  <!-- ============ POS ============ -->
+  <section id="view-pos" class="view hidden">
+    <header class="topbar">
+      <div class="brand">Aqiq <span>POS</span></div>
+      <div class="topinfo">
+        <strong id="tb-biz"></strong>
+        <span id="tb-branch"></span>
+        <span id="tb-cashier" class="muted"></span>
+      </div>
+      <div class="topactions">
+        <button class="btn ghost" id="btn-stock" title="Low stock">
+          Stock <span class="badge hidden" id="stock-count">0</span>
+        </button>
+        <button class="btn ghost" id="btn-close-shift">Close shift</button>
+        <button class="btn ghost js-logout">Sign out</button>
+      </div>
+    </header>
+
+    <main class="pos">
+      <div class="menu-side">
+        <nav class="cats" id="cats"></nav>
+        <div class="search"><input id="search" placeholder="Search menu…" /></div>
+        <div class="products" id="products"></div>
+      </div>
+
+      <aside class="cart-side">
+        <div class="order-types" id="order-types"></div>
+        <div class="cart" id="cart"></div>
+        <div class="cart-empty muted" id="cart-empty">Tap an item to start an order</div>
+        <div class="customer">
+          <input id="cust-phone" inputmode="tel" placeholder="Customer phone (optional)" />
+          <input id="cust-name" placeholder="Name" />
+        </div>
+        <div class="totals">
+          <div><span>Subtotal</span><span id="t-sub">0.00</span></div>
+          <div><span id="t-vat-label">VAT</span><span id="t-vat">0.00</span></div>
+          <div class="grand"><span>Total</span><span id="t-total">0.00</span></div>
+        </div>
+        <div class="cart-actions">
+          <button class="btn ghost" id="btn-clear">Clear</button>
+          <button class="btn primary big" id="btn-pay" disabled>Pay</button>
+        </div>
+      </aside>
+    </main>
+  </section>
+
+  <!-- ============ MODALS ============ -->
+  <div class="modal hidden" id="m-addons">
+    <div class="modal-box">
+      <h2 id="ma-title"></h2>
+      <p class="muted small" id="ma-sub"></p>
+      <div class="addon-list" id="ma-list"></div>
+      <label>Note <input id="ma-note" placeholder="e.g. no salt" /></label>
+      <div class="qty-row">
+        <button class="btn ghost" id="ma-minus">−</button>
+        <span id="ma-qty">1</span>
+        <button class="btn ghost" id="ma-plus">+</button>
+      </div>
+      <div class="modal-actions">
+        <button class="btn ghost" data-close>Cancel</button>
+        <button class="btn primary" id="ma-add">Add</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal hidden" id="m-pay">
+    <div class="modal-box">
+      <h2>Payment</h2>
+      <div class="pay-total" id="mp-total"></div>
+      <div class="seg" id="mp-methods">
+        <button data-m="cash" class="on">Cash</button>
+        <button data-m="card">Card</button>
+        <button data-m="mixed">Cash + card</button>
+      </div>
+      <div id="mp-cash-box">
+        <label>Cash received <input id="mp-tendered" type="number" step="0.01" min="0" /></label>
+        <div class="quick-cash" id="mp-quick"></div>
+        <div class="change">Change: <strong id="mp-change">0.00</strong></div>
+      </div>
+      <div id="mp-mixed-box" class="hidden">
+        <label>Card amount <input id="mp-card" type="number" step="0.01" min="0" /></label>
+        <div class="change">Cash part: <strong id="mp-cash-part">0.00</strong></div>
+      </div>
+      <p class="error" id="mp-error"></p>
+      <div class="modal-actions">
+        <button class="btn ghost" data-close>Back</button>
+        <button class="btn primary big" id="mp-confirm">Confirm payment</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal hidden" id="m-done">
+    <div class="modal-box">
+      <h2>Order <span id="md-no"></span> paid</h2>
+      <p class="muted" id="md-change"></p>
+      <div class="modal-actions">
+        <button class="btn ghost" id="md-print">Print receipt</button>
+        <button class="btn primary" data-close>New order</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal hidden" id="m-stock">
+    <div class="modal-box">
+      <h2>Low stock</h2>
+      <div id="ms-list"></div>
+      <div class="modal-actions"><button class="btn primary" data-close>OK</button></div>
+    </div>
+  </div>
+
+  <div class="modal hidden" id="m-close">
+    <div class="modal-box">
+      <h2>Close shift</h2>
+      <form id="mc-form">
+        <label>Cash counted in drawer (SAR) <input id="mc-cash" type="number" step="0.01" min="0" required /></label>
+        <label>Notes <input id="mc-notes" /></label>
+        <div class="modal-actions">
+          <button type="button" class="btn ghost" data-close>Cancel</button>
+          <button type="submit" class="btn primary">Close shift</button>
+        </div>
+      </form>
+      <div id="mc-result" class="hidden"></div>
+      <p class="error" id="mc-error"></p>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <!-- printed receipt (only visible when printing) -->
+  <div id="receipt"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

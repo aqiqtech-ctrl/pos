@@ -111,18 +111,23 @@ async function boot() {
   if (!user) return show("view-auth");
   S.user = user;
 
-  const { data: members, error } = await db.from("business_members")
-    .select("business_id, role, full_name").eq("user_id", user.id).limit(1);
+  // memberships include deactivated ones, so we can tell the user instead of showing "set up a business"
+  const { data: members, error } = await db.rpc("my_memberships");
   if (error) return toast(errText(error), "err");
   if (!members.length) return show("view-setup");
-  S.member = members[0];
+  const active = members.find((m) => m.is_active);
+  if (!active) return show("view-blocked");
+  S.member = active;
+  document.querySelectorAll(".js-admin").forEach((a) =>
+    a.classList.toggle("hidden", !["owner", "manager"].includes(active.role)));
 
   const [{ data: biz }, { data: branches }] = await Promise.all([
     db.from("businesses").select("*").eq("id", S.member.business_id).single(),
     db.from("branches").select("*").eq("business_id", S.member.business_id).eq("is_active", true).order("is_main", { ascending: false }),
   ]);
   S.biz = biz;
-  S.branches = branches || [];
+  // a cashier assigned to one branch only sees that branch
+  S.branches = (branches || []).filter((b) => !active.branch_id || b.id === active.branch_id);
 
   // resume an open shift if there is one
   const { data: open } = await db.from("shifts").select("*")

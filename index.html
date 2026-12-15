@@ -60,6 +60,16 @@
     </div>
   </section>
 
+  <!-- ============ NO ACCESS ============ -->
+  <section id="view-blocked" class="view center hidden">
+    <div class="card narrow">
+      <div class="brand">Aqiq <span>POS</span></div>
+      <h1>Account deactivated</h1>
+      <p class="muted" id="blocked-text">Your account has been deactivated. Ask the owner or manager to reactivate it.</p>
+      <p class="small"><a href="#" class="js-logout">Sign out</a></p>
+    </div>
+  </section>
+
   <!-- ============ OPEN SHIFT ============ -->
   <section id="view-shift" class="view center hidden">
     <div class="card narrow">
@@ -70,7 +80,7 @@
         <label>Cash in drawer (SAR) <input id="shift-cash" type="number" step="0.01" min="0" value="0" required /></label>
         <button class="btn primary block" type="submit">Start selling</button>
       </form>
-      <p class="small"><a href="#" class="js-logout">Sign out</a></p>
+      <p class="small"><a href="admin.html" class="hidden js-admin">Management portal</a> &nbsp; <a href="#" class="js-logout">Sign out</a></p>
       <p class="error" id="shift-error"></p>
     </div>
   </section>
@@ -88,6 +98,7 @@
         <button class="btn ghost" id="btn-stock" title="Low stock">
           Stock <span class="badge hidden" id="stock-count">0</span>
         </button>
+        <a class="btn ghost hidden js-admin" href="admin.html">Admin</a>
         <button class="btn ghost" id="btn-close-shift">Close shift</button>
         <button class="btn ghost js-logout">Sign out</button>
       </div>

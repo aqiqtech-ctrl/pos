@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Aqiq POS — Management</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="admin.css" />
+</head>
+<body>
+  <!-- shown while checking the session, or if the user has no access -->
+  <section id="gate" class="view center">
+    <div class="card narrow">
+      <div class="brand">Aqiq <span>POS</span></div>
+      <h1 id="gate-title">Loading…</h1>
+      <p class="muted" id="gate-text"></p>
+      <form id="gate-login" class="hidden">
+        <label>Email <input type="email" id="g-email" required autocomplete="username" /></label>
+        <label>Password <input type="password" id="g-password" required autocomplete="current-password" /></label>
+        <button class="btn primary block" type="submit">Sign in</button>
+      </form>
+      <p class="error" id="gate-error"></p>
+      <p class="small"><a href="index.html">Go to cashier screen</a></p>
+    </div>
+  </section>
+
+  <div id="shell" class="shell hidden">
+    <aside class="side">
+      <div class="brand">Aqiq <span>POS</span></div>
+      <div class="side-biz" id="side-biz"></div>
+      <nav id="nav">
+        <a data-view="dashboard">Dashboard</a>
+        <a data-view="orders">Orders</a>
+        <a data-view="menu">Menu</a>
+        <a data-view="inventory">Inventory</a>
+        <a data-view="purchases">Suppliers &amp; purchases</a>
+        <a data-view="branches">Branches</a>
+        <a data-view="staff">Staff</a>
+        <a data-view="settings" data-owner>Business settings</a>
+      </nav>
+      <div class="side-foot">
+        <a href="index.html" class="btn ghost block">Open cashier</a>
+        <button class="btn ghost block" id="btn-logout">Sign out</button>
+        <div class="muted small" id="side-user"></div>
+      </div>
+    </aside>
+    <main id="main" class="main"></main>
+  </div>
+
+  <div class="modal hidden" id="modal">
+    <div class="modal-box" id="modal-box">
+      <h2 id="modal-title"></h2>
+      <form id="modal-form">
+        <div id="modal-body"></div>
+        <p class="error" id="modal-error"></p>
+        <div class="modal-actions" id="modal-actions">
+          <button type="button" class="btn ghost" data-close>Cancel</button>
+          <button type="submit" class="btn primary" id="modal-save">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>

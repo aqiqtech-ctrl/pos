@@ -16,13 +16,7 @@
       <div class="brand">Aqiq <span>POS</span></div>
       <h1 id="gate-title">Loading…</h1>
       <p class="muted" id="gate-text"></p>
-      <form id="gate-login" class="hidden">
-        <label>Email <input type="email" id="g-email" required autocomplete="username" /></label>
-        <label>Password <input type="password" id="g-password" required autocomplete="current-password" /></label>
-        <button class="btn primary block" type="submit">Sign in</button>
-      </form>
-      <p class="error" id="gate-error"></p>
-      <p class="small"><a href="index.html">Go to cashier screen</a></p>
+      <p class="small"><a href="index.html" id="gate-back">Back to sign in</a></p>
     </div>
   </section>
 
@@ -38,10 +32,10 @@
         <a data-view="purchases">Suppliers &amp; purchases</a>
         <a data-view="branches">Branches</a>
         <a data-view="staff">Staff</a>
-        <a data-view="settings" data-owner>Business settings</a>
+        <a data-view="settings">Business settings</a>
       </nav>
       <div class="side-foot">
-        <a href="index.html" class="btn ghost block">Open cashier</a>
+        <a href="index.html" class="btn ghost block" id="btn-cashier">Open cashier</a>
         <button class="btn ghost block" id="btn-logout">Sign out</button>
         <div class="muted small" id="side-user"></div>
       </div>

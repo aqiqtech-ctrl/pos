@@ -59,10 +59,31 @@ function errText(e) { return e?.message || e?.error_description || String(e); }
 // =====================================================================
 //  AUTH
 // =====================================================================
+// "Sign in as" only chooses which screen opens; the database decides what each role may do.
+const MODES = {
+  cashier:    { roles: ["owner", "manager", "supervisor", "cashier"], label: "the cashier screen" },
+  management: { roles: ["owner", "manager"], label: "Management" },
+  accountant: { roles: ["owner", "manager", "accountant"], label: "the Accountant view" },
+};
+const ROLE_LABEL = { owner: "Owner", manager: "Manager", accountant: "Accountant", supervisor: "Supervisor", cashier: "Cashier" };
+const store = {
+  get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
+};
+let mode = MODES[store.get("pos_mode")] ? store.get("pos_mode") : "cashier";
+function renderMode() {
+  $("mode-seg").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.mode === mode));
+}
+$("mode-seg").querySelectorAll("button").forEach((b) => (b.onclick = () => {
+  mode = b.dataset.mode; store.set("pos_mode", mode); renderMode();
+}));
+renderMode();
+
 let signUpMode = false;
 $("auth-toggle").onclick = (e) => {
   e.preventDefault();
   signUpMode = !signUpMode;
+  $("mode-box").classList.toggle("hidden", signUpMode); // a new account is always the owner
   $("auth-title").textContent = signUpMode ? "Create account" : "Sign in";
   $("auth-submit").textContent = signUpMode ? "Create account" : "Sign in";
   $("auth-toggle").textContent = signUpMode ? "Already have an account? Sign in" : "New business? Create an account";
@@ -100,7 +121,7 @@ document.querySelectorAll(".js-logout").forEach((b) => (b.onclick = async (e) =>
   e.preventDefault();
   if (S.cart.length && !confirm("Clear the current order and sign out?")) return;
   await db.auth.signOut();
-  location.reload();
+  location.href = "index.html";
 }));
 
 // =====================================================================
@@ -118,8 +139,20 @@ async function boot() {
   const active = members.find((m) => m.is_active);
   if (!active) return show("view-blocked");
   S.member = active;
-  document.querySelectorAll(".js-admin").forEach((a) =>
-    a.classList.toggle("hidden", !["owner", "manager"].includes(active.role)));
+
+  // send the user to the screen they chose, if their role allows it
+  if (!MODES[mode].roles.includes(active.role)) {
+    const fallback = Object.keys(MODES).find((k) => MODES[k].roles.includes(active.role));
+    $("auth-error").textContent = `Your account is ${ROLE_LABEL[active.role]}, so it can't open ${MODES[mode].label}.` +
+      (fallback ? ` Choose “${fallback[0].toUpperCase() + fallback.slice(1)}” and sign in again.` : "");
+    await db.auth.signOut();
+    return show("view-auth");
+  }
+  if (mode !== "cashier") { location.href = "admin.html"; return; }
+  document.querySelectorAll(".js-admin").forEach((a) => {
+    a.classList.toggle("hidden", !["owner", "manager"].includes(active.role));
+    a.onclick = () => store.set("pos_mode", "management");
+  });
 
   const [{ data: biz }, { data: branches }] = await Promise.all([
     db.from("businesses").select("*").eq("id", S.member.business_id).single(),

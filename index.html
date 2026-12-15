@@ -16,6 +16,14 @@
       <div class="brand">Aqiq <span>POS</span></div>
       <h1 id="auth-title">Sign in</h1>
       <form id="auth-form" autocomplete="on">
+        <div id="mode-box">
+          <div class="mode-label">Sign in as</div>
+          <div class="seg" id="mode-seg">
+            <button type="button" data-mode="cashier" class="on">Cashier</button>
+            <button type="button" data-mode="management">Management</button>
+            <button type="button" data-mode="accountant">Accountant</button>
+          </div>
+        </div>
         <label>Email <input type="email" id="auth-email" required autocomplete="username" /></label>
         <label>Password <input type="password" id="auth-password" required minlength="6" autocomplete="current-password" /></label>
         <button class="btn primary block" type="submit" id="auth-submit">Sign in</button>

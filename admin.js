@@ -17,6 +17,15 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const money = (n) => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const qty = (n) => Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 3 });
 const isOwner = () => A.member?.role === "owner";
+const isAcc = () => A.member?.role === "accountant";
+// which portal sections each role sees (the database enforces the same rules)
+const ROLE_VIEWS = {
+  owner:      ["dashboard", "orders", "menu", "inventory", "purchases", "branches", "staff", "settings"],
+  manager:    ["dashboard", "orders", "menu", "inventory", "purchases", "branches", "staff"],
+  accountant: ["dashboard", "orders", "inventory", "purchases"],
+};
+const canSee = (v) => (ROLE_VIEWS[A.member?.role] || []).includes(v);
+const store = { set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 const today = () => new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD, local
 const addDays = (d, n) => { const x = new Date(d + "T00:00:00"); x.setDate(x.getDate() + n); return x.toLocaleDateString("en-CA"); };
 const branchName = (id) => A.branches.find((b) => b.id === id)?.name || "—";
@@ -150,36 +159,31 @@ const itemOptions = (sel) => A.items.map((i) =>
 // =====================================================================
 //  SIGN-IN / ACCESS
 // =====================================================================
-function gate(title, text, showLogin = false) {
+function gate(title, text) {
   $("shell").classList.add("hidden");
   $("gate").classList.remove("hidden");
   $("gate-title").textContent = title;
   $("gate-text").textContent = text || "";
-  $("gate-login").classList.toggle("hidden", !showLogin);
 }
 
-$("gate-login").onsubmit = async (e) => {
-  e.preventDefault();
-  $("gate-error").textContent = "";
-  const { error } = await db.auth.signInWithPassword({ email: $("g-email").value.trim(), password: $("g-password").value });
-  if (error) return ($("gate-error").textContent = errText(error));
-  boot();
-};
-$("btn-logout").onclick = async () => { await db.auth.signOut(); location.reload(); };
+// sign-in happens on the shared page (index.html)
+$("btn-logout").onclick = async () => { await db.auth.signOut(); location.href = "index.html"; };
+$("btn-cashier").onclick = () => store.set("pos_mode", "cashier");
+$("gate-back").onclick = async (e) => { e.preventDefault(); await db.auth.signOut(); location.href = "index.html"; };
 
 async function boot() {
   const { data: { user } } = await db.auth.getUser();
-  if (!user) return gate("Sign in", "Management portal for owners and managers.", true);
+  if (!user) { location.href = "index.html"; return; }
   A.user = user;
 
   const { data: mems, error } = await db.rpc("my_memberships");
   if (error) return gate("Something went wrong", errText(error));
-  const m = (mems || []).find((x) => x.is_active && (x.role === "owner" || x.role === "manager"));
+  const m = (mems || []).find((x) => x.is_active && ROLE_VIEWS[x.role]);
   if (!m) {
     const inactive = (mems || []).some((x) => !x.is_active);
     return gate("No access", inactive
       ? "Your account has been deactivated. Ask the owner to reactivate it."
-      : "Only owners and managers can open the management portal.", false);
+      : "This portal is for owners, managers and accountants. Cashiers use the cashier screen.");
   }
   A.member = m;
 
@@ -191,7 +195,8 @@ async function boot() {
   $("shell").classList.remove("hidden");
   $("side-biz").textContent = A.biz?.name || "";
   $("side-user").textContent = `${user.email} · ${m.role}`;
-  document.querySelectorAll("[data-owner]").forEach((el) => el.classList.toggle("hidden", !isOwner()));
+  document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("hidden", !canSee(a.dataset.view)));
+  $("btn-cashier").classList.toggle("hidden", isAcc());
   const start = location.hash.replace("#", "") || "dashboard";
   go(start);
 }
@@ -212,7 +217,7 @@ async function loadLookups() {
 // ---------- navigation ----------
 const VIEWS = {};
 function go(view) {
-  if (!VIEWS[view] || (view === "settings" && !isOwner())) view = "dashboard";
+  if (!VIEWS[view] || !canSee(view)) view = "dashboard";
   A.view = view;
   history.replaceState(null, "", "#" + view);
   document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("on", a.dataset.view === view));

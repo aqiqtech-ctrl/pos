@@ -42,13 +42,27 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .tbl td.num, .tbl th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tbl td.act { text-align: right; white-space: nowrap; }
 .tbl td.act .btn { padding: 6px 10px; font-size: 13px; }
-.tbl img.thumb { width: 40px; height: 40px; object-fit: cover; border-radius: 8px; display: block; }
+.tbl .thumb { width: 40px; height: 40px; object-fit: cover; border-radius: 8px; display: block; }
+.tbl .thumb.ico { display: grid; }
+
+/* product picture chooser */
+.picf { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+.picf-l { font-size: 13px; font-weight: 500; color: var(--muted); margin-bottom: 8px; }
+.picf-top { display: flex; gap: 14px; align-items: center; margin-bottom: 10px; }
+.picf-btns > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.picf-btns p { margin: 6px 0 0; }
+.picf label { margin: 10px 0 0; }
+.pic-lg { width: 96px; height: 96px; object-fit: cover; border-radius: 12px; display: block; }
+.pic-lg.ico { display: grid; font-size: 52px; }
+.icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 6px; max-height: 158px; overflow-y: auto; margin-top: 8px; }
+.icon-grid button { height: 46px; font-size: 25px; line-height: 1; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); cursor: pointer; }
+.icon-grid button.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
 .empty { padding: 30px; text-align: center; color: var(--muted); }
 
 .pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--bg); color: var(--muted); }
-.pill.ok { background: #e7f6ec; color: var(--ok); }
-.pill.warn { background: #fdf3e2; color: var(--warn); }
-.pill.bad { background: #fde8e8; color: var(--danger); }
+.pill.ok { background: var(--ok-soft); color: var(--ok); }
+.pill.warn { background: var(--warn-soft); color: var(--warn); }
+.pill.bad { background: var(--danger-soft); color: var(--danger); }
 .pill.acc { background: var(--accent-soft); color: var(--accent); }
 
 .modal-box.wide { max-width: 760px; }
@@ -59,7 +73,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .rowline { display: grid; grid-template-columns: 1fr 110px 110px 36px; gap: 6px; align-items: center; }
 .rowline.two { grid-template-columns: 1fr 110px 36px; }
 .rowline input, .rowline select { padding: 8px 10px; }
-.rowline .x { width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--line); background: #fff; cursor: pointer; color: var(--danger); font-weight: 700; }
+.rowline .x { width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; color: var(--danger); font-weight: 700; }
 .checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 6px; margin-bottom: 8px; }
 .checks label { flex-direction: row; align-items: center; gap: 8px; color: var(--ink); margin: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
 .checks input { width: auto; }

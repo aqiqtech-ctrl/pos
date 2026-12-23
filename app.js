@@ -273,7 +273,7 @@ function renderProducts() {
   );
   $("products").innerHTML = list.map((p) => `
     <button class="product" data-id="${p.id}">
-      ${p.image_url ? `<img src="${esc(p.image_url)}" alt="" loading="lazy" />` : ""}
+      ${pictureHtml(p, "pic")}
       ${p.is_combo ? `<span class="tag">Combo</span>` : ""}
       <span class="n">${esc(p.name)}</span>
       ${p.name_ar ? `<span class="ar">${esc(p.name_ar)}</span>` : ""}
@@ -293,6 +293,37 @@ function renderOrderTypes() {
   }));
 }
 
+// ---------- quantity: type it, or pick 1–9 from the list ----------
+const MAX_QTY = 999;
+// whole number 1–999, or null while the box is empty / not valid yet
+function parseQty(v) {
+  const s = String(v).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).trim(); // Arabic keyboards
+  const n = /^\d+$/.test(s) ? Number(s) : 0;
+  return n >= 1 ? Math.min(n, MAX_QTY) : null;
+}
+let popAnchor = null;
+function closeQtyPop() { $("qty-pop").classList.add("hidden"); popAnchor = null; }
+function openQtyPop(anchor, current, onPick) {
+  if (popAnchor === anchor) return closeQtyPop();
+  popAnchor = anchor;
+  const pop = $("qty-pop");
+  pop.innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) =>
+    `<button type="button" data-n="${n}" class="${n === current ? "on" : ""}">${n}</button>`).join("");
+  pop.querySelectorAll("button").forEach((b) => (b.onclick = () => { closeQtyPop(); onPick(Number(b.dataset.n)); }));
+  pop.classList.remove("hidden");
+  // under the box, or above it when there is no room
+  const r = anchor.closest(".qbox").getBoundingClientRect();
+  const top = r.bottom + 6 + pop.offsetHeight > innerHeight ? r.top - pop.offsetHeight - 6 : r.bottom + 6;
+  pop.style.top = Math.max(8, top) + "px";
+  pop.style.left = Math.max(8, Math.min(r.left + r.width / 2 - pop.offsetWidth / 2, innerWidth - pop.offsetWidth - 8)) + "px";
+}
+document.addEventListener("click", (e) => {
+  if (popAnchor && !e.target.closest("#qty-pop") && !popAnchor.contains(e.target)) closeQtyPop();
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeQtyPop(); });
+document.addEventListener("scroll", closeQtyPop, true);
+window.addEventListener("resize", closeQtyPop);
+
 // ---------- add-ons modal ----------
 let picking = null;
 function pickProduct(id) {
@@ -304,7 +335,7 @@ function pickProduct(id) {
   $("ma-title").textContent = p.name;
   $("ma-sub").textContent = money(p.price) + " " + S.biz.currency + (p.name_ar ? " · " + p.name_ar : "");
   $("ma-note").value = "";
-  $("ma-qty").textContent = "1";
+  setPickQty(1);
   $("ma-list").innerHTML = options.map((a) => `
     <button type="button" class="addon" data-id="${a.id}">
       <span>${esc(a.name)}${a.name_ar ? `<br><small class="ar">${esc(a.name_ar)}</small>` : ""}</span>
@@ -317,8 +348,14 @@ function pickProduct(id) {
   }));
   openModal("m-addons");
 }
-$("ma-minus").onclick = () => { picking.qty = Math.max(1, picking.qty - 1); $("ma-qty").textContent = picking.qty; };
-$("ma-plus").onclick  = () => { picking.qty += 1; $("ma-qty").textContent = picking.qty; };
+function setPickQty(n) { picking.qty = Math.min(MAX_QTY, Math.max(1, n)); $("ma-qty").value = picking.qty; }
+$("ma-minus").onclick = () => setPickQty(picking.qty - 1);
+$("ma-plus").onclick  = () => setPickQty(picking.qty + 1);
+$("ma-drop").onclick  = () => openQtyPop($("ma-drop"), picking.qty, setPickQty);
+$("ma-qty").onfocus   = (e) => e.target.select();
+$("ma-qty").oninput   = (e) => { picking.qty = parseQty(e.target.value) ?? picking.qty; };
+$("ma-qty").onblur    = () => setPickQty(picking.qty);
+$("ma-qty").onkeydown = (e) => { if (e.key === "Enter") $("ma-add").click(); };
 $("ma-add").onclick = () => {
   const chosen = (S.addons[picking.product.id] || []).filter((a) => picking.selected.has(a.id));
   addToCart(picking.product, picking.qty, chosen, $("ma-note").value.trim());
@@ -329,7 +366,7 @@ $("ma-add").onclick = () => {
 function addToCart(product, qty, addons, note) {
   const key = product.id + "|" + addons.map((a) => a.id).sort().join(",") + "|" + note;
   const existing = S.cart.find((l) => l.key === key);
-  if (existing) existing.qty += qty;
+  if (existing) existing.qty = Math.min(MAX_QTY, existing.qty + qty);
   else S.cart.push({ key, product, qty, addons, note });
   renderCart();
 }
@@ -355,12 +392,15 @@ function renderCart() {
   $("cart").innerHTML = S.cart.map((l, i) => `
     <div class="line">
       <span class="n">${esc(l.product.name)}</span>
-      <span class="lt">${money(unitPrice(l) * l.qty)}</span>
+      <span class="lt" data-lt="${i}">${money(unitPrice(l) * l.qty)}</span>
       ${l.addons.length ? `<span class="addons">+ ${l.addons.map((a) => esc(a.name)).join(", ")}</span>` : ""}
       ${l.note ? `<span class="note">“${esc(l.note)}”</span>` : ""}
       <div class="qty">
         <button data-i="${i}" data-d="-1">−</button>
-        <strong>${l.qty}</strong>
+        <span class="qbox">
+          <input data-q="${i}" value="${l.qty}" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="Quantity" />
+          <button data-i="${i}" data-drop aria-label="Choose quantity 1 to 9">▾</button>
+        </span>
         <button data-i="${i}" data-d="1">+</button>
         <span class="muted small">× ${money(unitPrice(l))}</span>
         <button class="rm" data-i="${i}" data-rm>Remove</button>
@@ -368,14 +408,32 @@ function renderCart() {
     </div>`).join("");
   $("cart").querySelectorAll("button").forEach((b) => (b.onclick = () => {
     const i = Number(b.dataset.i);
+    if (b.hasAttribute("data-drop")) {
+      return openQtyPop(b, S.cart[i].qty, (n) => { S.cart[i].qty = n; renderCart(); });
+    }
     if (b.hasAttribute("data-rm")) S.cart.splice(i, 1);
     else {
-      S.cart[i].qty += Number(b.dataset.d);
+      S.cart[i].qty = Math.min(MAX_QTY, S.cart[i].qty + Number(b.dataset.d));
       if (S.cart[i].qty <= 0) S.cart.splice(i, 1);
     }
     renderCart();
   }));
+  // typing updates the totals without redrawing the line, so the cursor stays in the box
+  $("cart").querySelectorAll("[data-q]").forEach((el) => {
+    const i = Number(el.dataset.q), l = S.cart[i];
+    el.onfocus = () => el.select();
+    el.oninput = () => {
+      l.qty = parseQty(el.value) ?? l.qty;
+      $("cart").querySelector(`[data-lt="${i}"]`).textContent = money(unitPrice(l) * l.qty);
+      renderTotals();
+    };
+    el.onblur = () => { el.value = l.qty; };
+    el.onkeydown = (e) => { if (e.key === "Enter") el.blur(); };
+  });
+  renderTotals();
+}
 
+function renderTotals() {
   const t = calcTotals();
   const vatOn = S.biz.vat_enabled && Number(S.biz.vat_rate) > 0;
   $("t-vat-label").textContent = vatOn

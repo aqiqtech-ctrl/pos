@@ -7,6 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
+  <script src="ui.js"></script>
 </head>
 <body>
 
@@ -31,6 +32,7 @@
       <p class="muted small">
         <a href="#" id="auth-toggle">New business? Create an account</a>
       </p>
+      <button type="button" class="btn ghost small js-theme">🌙 Dark</button>
       <p class="error" id="auth-error"></p>
     </div>
   </section>
@@ -106,6 +108,7 @@
         <button class="btn ghost" id="btn-stock" title="Low stock">
           Stock <span class="badge hidden" id="stock-count">0</span>
         </button>
+        <button class="btn ghost js-theme">🌙 Dark</button>
         <a class="btn ghost hidden js-admin" href="admin.html">Admin</a>
         <button class="btn ghost" id="btn-close-shift">Close shift</button>
         <button class="btn ghost js-logout">Sign out</button>
@@ -148,9 +151,12 @@
       <div class="addon-list" id="ma-list"></div>
       <label>Note <input id="ma-note" placeholder="e.g. no salt" /></label>
       <div class="qty-row">
-        <button class="btn ghost" id="ma-minus">−</button>
-        <span id="ma-qty">1</span>
-        <button class="btn ghost" id="ma-plus">+</button>
+        <button type="button" class="btn ghost" id="ma-minus" aria-label="One less">−</button>
+        <span class="qbox">
+          <input id="ma-qty" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="Quantity" value="1" />
+          <button type="button" id="ma-drop" aria-label="Choose quantity 1 to 9">▾</button>
+        </span>
+        <button type="button" class="btn ghost" id="ma-plus" aria-label="One more">+</button>
       </div>
       <div class="modal-actions">
         <button class="btn ghost" data-close>Cancel</button>
@@ -219,6 +225,9 @@
       <p class="error" id="mc-error"></p>
     </div>
   </div>
+
+  <!-- quantity list 1–9, shared by the item window and the order lines -->
+  <div class="qty-pop hidden" id="qty-pop"></div>
 
   <div class="toast hidden" id="toast"></div>
 

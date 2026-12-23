@@ -103,6 +103,7 @@ function fieldHtml(f) {
     return `<label class="${cls}">${esc(f.label)}<select id="${id}" ${req}>${f.options.map(([ov, ol]) =>
       `<option value="${esc(ov)}" ${String(ov) === String(v) ? "selected" : ""}>${esc(ol)}</option>`).join("")}</select></label>`;
   }
+  if (f.type === "picture") return pictureFieldHtml(f);
   if (f.type === "textarea") {
     return `<label class="${cls}">${esc(f.label)}<textarea id="${id}" rows="3" ${req}>${esc(v)}</textarea></label>`;
   }
@@ -138,6 +139,70 @@ document.addEventListener("click", (e) => {
   if (e.target.matches("[data-close]")) closeModal();
   if (e.target.id === "modal") closeModal();
 });
+
+// ---------- product picture: photo, icon or link ----------
+function pictureFieldHtml(f) {
+  return `<div class="full picf">
+    <div class="picf-l">${esc(f.label)}</div>
+    <div class="picf-top">
+      <div id="pf-prev"></div>
+      <div class="picf-btns">
+        <div>
+          <button type="button" class="btn" id="pf-upload">📷 Upload photo</button>
+          <button type="button" class="btn ghost" id="pf-auto">Automatic icon</button>
+        </div>
+        <p class="muted small" id="pf-state"></p>
+      </div>
+      <input type="file" id="pf-file" accept="image/*" class="hidden" />
+    </div>
+    <input id="pf-search" placeholder="Search icons: burger, coffee, بطاطس…" autocomplete="off" />
+    <div class="icon-grid" id="pf-icons"></div>
+    <label>Or paste a photo link<input id="pf-link" type="url" placeholder="https://…" value="${esc(isIcon(f.value) ? "" : f.value || "")}" /></label>
+  </div>`;
+}
+// Returns save(): uploads a newly chosen photo and gives the value for products.image_url
+function bindPictureField(value) {
+  let current = value || null, blob = null, preview = null;
+  const draw = () => {
+    const p = { name: val("name"), name_ar: val("name_ar"), image_url: preview || current };
+    $("pf-prev").innerHTML = pictureHtml(p, "pic-lg");
+    $("pf-state").textContent = blob ? "New photo, uploaded when you save" : !current ? "Automatic icon, chosen from the product name"
+      : isIcon(current) ? "Chosen icon" : "Photo";
+    const chosen = !blob && isIcon(current) ? current.slice(5) : null;
+    $("pf-icons").innerHTML = searchIcons($("pf-search").value).map((i) =>
+      `<button type="button" data-ic="${i}" class="${i === chosen ? "on" : ""}">${i}</button>`).join("") || `<span class="muted small">No icon found</span>`;
+    $("pf-icons").querySelectorAll("button").forEach((b) => (b.onclick = () => set("icon:" + b.dataset.ic)));
+  };
+  const set = (v, newBlob = null) => {
+    if (preview) URL.revokeObjectURL(preview);
+    current = v; blob = newBlob; preview = blob ? URL.createObjectURL(blob) : null;
+    if (blob || !v || isIcon(v)) $("pf-link").value = "";
+    draw();
+  };
+  $("pf-upload").onclick = () => $("pf-file").click();
+  $("pf-file").onchange = (e) => run(async () => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (file) set(null, await shrinkPhoto(file));
+  });
+  $("pf-auto").onclick = () => set(null);
+  $("pf-link").onchange = (e) => set(e.target.value.trim() || null);
+  $("pf-search").oninput = draw;
+  $("pf-search").onkeydown = (e) => { if (e.key === "Enter") e.preventDefault(); };
+  ["name", "name_ar"].forEach((k) => $("f-" + k).addEventListener("input", draw));
+  draw();
+
+  return async () => {
+    if (!blob) return current;
+    const path = `${A.biz.id}/${crypto.randomUUID()}.jpg`;
+    const { error } = await db.storage.from("product-images").upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000" });
+    if (error) throw new Error(/bucket not found/i.test(errText(error))
+      ? "Photo storage isn't set up yet. Run 06_images.sql in Supabase, or choose an icon." : "Photo not uploaded: " + errText(error));
+    current = db.storage.from("product-images").getPublicUrl(path).data.publicUrl;
+    blob = null; // if saving the product fails, trying again won't upload twice
+    return current;
+  };
+}
 
 // repeated rows inside a modal (recipes, combo items, purchase lines)
 function rowsEditor(containerId, rows, makeRow) {
@@ -448,7 +513,7 @@ VIEWS.menu = async () => {
       const cat = $("m-cat").value, s = $("m-search").value.trim().toLowerCase();
       const rows = A.products.filter((p) => (!cat || p.category_id === cat) && (!s || p.name.toLowerCase().includes(s) || (p.name_ar || "").includes(s)));
       body.innerHTML = table([
-        { label: "", html: (r) => r.image_url ? `<img class="thumb" src="${esc(r.image_url)}" alt="">` : "" },
+        { label: "", html: (r) => pictureHtml(r, "thumb") },
         { label: "Product", html: (r) => `${esc(r.name)}${r.name_ar ? `<div class="muted small" dir="rtl">${esc(r.name_ar)}</div>` : ""}` },
         { label: "Category", get: (r) => A.categories.find((c) => c.id === r.category_id)?.name || "—" },
         { label: "Calories", num: true, get: (r) => r.calories ?? "" },
@@ -508,6 +573,7 @@ async function productForm(p = {}) {
   const linked = new Set(links.map((l) => l.addon_id));
   const others = A.products.filter((x) => x.id !== p.id && !x.is_combo);
 
+  let savePicture;
   openModal({
     title: p.id ? `Edit ${p.name}` : "New product", wide: true,
     fields: [
@@ -518,7 +584,7 @@ async function productForm(p = {}) {
       { key: "price", label: `Price (${A.biz.currency})`, type: "number", step: "0.01", value: p.price ?? "", required: true },
       { key: "calories", label: "Calories (kcal)", type: "number", value: p.calories ?? "" },
       { key: "sort_order", label: "Display order", type: "number", value: p.sort_order ?? 0 },
-      { key: "image_url", label: "Image link (URL)", value: p.image_url, full: true, placeholder: "https://…" },
+      { key: "image_url", label: "Picture on the cashier screen", type: "picture", value: p.image_url },
       { key: "description", label: "Description", type: "textarea", value: p.description, full: true },
       { key: "is_active", label: "On sale", type: "checkbox", value: p.id ? p.is_active : true },
       { key: "show_on_emenu", label: "Show on e-menu", type: "checkbox", value: p.id ? p.show_on_emenu : true },
@@ -541,7 +607,7 @@ async function productForm(p = {}) {
     onSave: async () => {
       const row = {
         business_id: A.biz.id, name: val("name"), name_ar: val("name_ar"), category_id: val("category_id"),
-        price: val("price") ?? 0, calories: val("calories"), sort_order: val("sort_order") ?? 0, image_url: val("image_url"),
+        price: val("price") ?? 0, calories: val("calories"), sort_order: val("sort_order") ?? 0, 
         description: val("description"), is_active: val("is_active"), show_on_emenu: val("show_on_emenu"), is_combo: val("is_combo"),
       };
       const comboRows = [...document.querySelectorAll("#combo-rows .rowline")].map((l) => ({
@@ -553,6 +619,7 @@ async function productForm(p = {}) {
       if (new Set(recRows.map((r) => r.inventory_item_id)).size !== recRows.length) throw new Error("An ingredient is listed twice");
       if (new Set(comboRows.map((r) => r.item_product_id)).size !== comboRows.length) throw new Error("A combo item is listed twice");
 
+      row.image_url = await savePicture();
       let id = p.id;
       if (id) await q(db.from("products").update(row).eq("id", id));
       else id = (await q(db.from("products").insert(row).select("id").single())).id;
@@ -568,6 +635,7 @@ async function productForm(p = {}) {
     },
   });
 
+  savePicture = bindPictureField(p.image_url);
   const addCombo = rowsEditor("combo-rows", combo, (r) => `<div class="rowline two">
     <select><option value="">Choose product…</option>${others.map((o) => `<option value="${o.id}" ${o.id === r.item_product_id ? "selected" : ""}>${esc(o.name)}</option>`).join("")}</select>
     <input type="number" min="0.01" step="0.01" value="${r.qty ?? 1}" title="Quantity" />

@@ -83,11 +83,11 @@
   <!-- ============ OPEN SHIFT ============ -->
   <section id="view-shift" class="view center hidden">
     <div class="card narrow">
-      <h1>Open shift</h1>
+      <h1>Start session</h1>
       <p class="muted" id="shift-biz"></p>
       <form id="shift-form">
         <label>Branch <select id="shift-branch"></select></label>
-        <label>Cash in drawer (SAR) <input id="shift-cash" type="number" step="0.01" min="0" value="0" required /></label>
+        <label>Count the cash in the drawer now (SAR) <input id="shift-cash" type="number" step="0.01" min="0" placeholder="0.00" required /></label>
         <button class="btn primary block" type="submit">Start selling</button>
       </form>
       <p class="small"><a href="admin.html" class="hidden js-admin">Management portal</a> &nbsp; <a href="#" class="js-logout">Sign out</a></p>
@@ -110,7 +110,7 @@
         </button>
         <button class="btn ghost js-theme">🌙 Dark</button>
         <a class="btn ghost hidden js-admin" href="admin.html">Admin</a>
-        <button class="btn ghost" id="btn-close-shift">Close shift</button>
+        <button class="btn ghost" id="btn-close-shift">End session</button>
         <button class="btn ghost js-logout">Sign out</button>
       </div>
     </header>
@@ -183,6 +183,7 @@
         <label>Card amount <input id="mp-card" type="number" step="0.01" min="0" /></label>
         <div class="change">Cash part: <strong id="mp-cash-part">0.00</strong></div>
       </div>
+      <label class="check print-check"><input type="checkbox" id="mp-print" /> Print receipt for this customer</label>
       <p class="error" id="mp-error"></p>
       <div class="modal-actions">
         <button class="btn ghost" data-close>Back</button>
@@ -212,13 +213,14 @@
 
   <div class="modal hidden" id="m-close">
     <div class="modal-box">
-      <h2>Close shift</h2>
+      <h2>End session</h2>
+      <p class="muted small" id="mc-info"></p>
       <form id="mc-form">
-        <label>Cash counted in drawer (SAR) <input id="mc-cash" type="number" step="0.01" min="0" required /></label>
+        <label>Count all the cash in the drawer now (SAR) <input id="mc-cash" type="number" step="0.01" min="0" required /></label>
         <label>Notes <input id="mc-notes" /></label>
         <div class="modal-actions">
           <button type="button" class="btn ghost" data-close>Cancel</button>
-          <button type="submit" class="btn primary">Close shift</button>
+          <button type="submit" class="btn primary">End session</button>
         </div>
       </form>
       <div id="mc-result" class="hidden"></div>
@@ -232,10 +234,12 @@
   <div class="toast hidden" id="toast"></div>
 
   <!-- printed receipt (only visible when printing) -->
-  <div id="receipt"></div>
+  <div id="receipt" class="rcpt"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous"></script>
   <script src="config.js"></script>
+  <script src="receipt.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

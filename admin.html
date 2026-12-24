@@ -28,11 +28,13 @@
       <nav id="nav">
         <a data-view="dashboard">Dashboard</a>
         <a data-view="orders">Orders</a>
+        <a data-view="sessions">Cashier sessions</a>
         <a data-view="menu">Menu</a>
         <a data-view="inventory">Inventory</a>
         <a data-view="purchases">Suppliers &amp; purchases</a>
         <a data-view="branches">Branches</a>
         <a data-view="staff">Staff</a>
+        <a data-view="receipt">Receipt design</a>
         <a data-view="settings">Business settings</a>
       </nav>
       <div class="side-foot">
@@ -62,7 +64,9 @@
   <div class="toast hidden" id="toast"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous"></script>
   <script src="config.js"></script>
+  <script src="receipt.js"></script>
   <script src="admin.js"></script>
 </body>
 </html>

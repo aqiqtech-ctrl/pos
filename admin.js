@@ -20,9 +20,9 @@ const isOwner = () => A.member?.role === "owner";
 const isAcc = () => A.member?.role === "accountant";
 // which portal sections each role sees (the database enforces the same rules)
 const ROLE_VIEWS = {
-  owner:      ["dashboard", "orders", "menu", "inventory", "purchases", "branches", "staff", "settings"],
-  manager:    ["dashboard", "orders", "menu", "inventory", "purchases", "branches", "staff"],
-  accountant: ["dashboard", "orders", "inventory", "purchases"],
+  owner:      ["dashboard", "orders", "sessions", "menu", "inventory", "purchases", "branches", "staff", "receipt", "settings"],
+  manager:    ["dashboard", "orders", "sessions", "menu", "inventory", "purchases", "branches", "staff", "receipt"],
+  accountant: ["dashboard", "orders", "sessions", "inventory", "purchases"],
 };
 const canSee = (v) => (ROLE_VIEWS[A.member?.role] || []).includes(v);
 const store = { set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
@@ -160,6 +160,13 @@ function pictureFieldHtml(f) {
     <label>Or paste a photo link<input id="pf-link" type="url" placeholder="https://…" value="${esc(isIcon(f.value) ? "" : f.value || "")}" /></label>
   </div>`;
 }
+async function uploadPhoto(blob) {
+  const path = `${A.biz.id}/${crypto.randomUUID()}.jpg`;
+  const { error } = await db.storage.from("product-images").upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000" });
+  if (error) throw new Error(/bucket not found/i.test(errText(error))
+    ? "Photo storage isn't set up yet. Run 06_images.sql in Supabase first." : "Photo not uploaded: " + errText(error));
+  return db.storage.from("product-images").getPublicUrl(path).data.publicUrl;
+}
 // Returns save(): uploads a newly chosen photo and gives the value for products.image_url
 function bindPictureField(value) {
   let current = value || null, blob = null, preview = null;
@@ -194,11 +201,7 @@ function bindPictureField(value) {
 
   return async () => {
     if (!blob) return current;
-    const path = `${A.biz.id}/${crypto.randomUUID()}.jpg`;
-    const { error } = await db.storage.from("product-images").upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000" });
-    if (error) throw new Error(/bucket not found/i.test(errText(error))
-      ? "Photo storage isn't set up yet. Run 06_images.sql in Supabase, or choose an icon." : "Photo not uploaded: " + errText(error));
-    current = db.storage.from("product-images").getPublicUrl(path).data.publicUrl;
+    current = await uploadPhoto(blob);
     blob = null; // if saving the product fails, trying again won't upload twice
     return current;
   };
@@ -459,6 +462,149 @@ async function orderDetail(o) {
     },
   });
 }
+
+// =====================================================================
+//  CASHIER SESSIONS
+// =====================================================================
+const needs07 = (e) => /could not find the function|schema cache/i.test(errText(e)) ? new Error("Run 07_receipt_sessions.sql in Supabase first.") : e;
+
+VIEWS.sessions = async () => {
+  $("main").innerHTML = `
+    <div class="page-head"><h1>Cashier sessions</h1><button class="btn" id="ss-export">Export Excel (CSV)</button></div>
+    <div class="filters">${branchSelect("ss-branch")}${rangeControls("ss")}</div>
+    <div id="ss-body"></div>`;
+  let rows = [];
+  const when = (d) => new Date(d).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+  const diff = (r) => r.difference == null ? "" : Number(r.difference) === 0 ? pill("Exact", "ok")
+    : pill(`${Number(r.difference) > 0 ? "+" : "−"}${money(Math.abs(r.difference))} ${Number(r.difference) > 0 ? "over" : "short"}`, Number(r.difference) > 0 ? "warn" : "bad");
+  const load = () => run(async () => {
+    const [from, to] = readRange("ss");
+    try { rows = await q(db.rpc("shift_report", { p_business_id: A.biz.id, p_from: from, p_to: to, p_branch_id: $("ss-branch").value || null })); }
+    catch (e) { throw needs07(e); }
+    $("ss-body").innerHTML = table([
+      { label: "Cashier", html: (r) => `${esc(r.cashier)}<div class="muted small">${esc(branchName(r.branch_id))}</div>` },
+      { label: "Started", get: (r) => when(r.opened_at) },
+      { label: "Ended", html: (r) => r.closed_at ? esc(when(r.closed_at)) : pill("Open now", "acc") },
+      { label: "Orders", num: true, get: (r) => r.orders },
+      { label: "Card", num: true, get: (r) => money(r.card_sales) },
+      { label: "Cash", num: true, get: (r) => money(r.cash_sales) },
+      { label: "Start cash", num: true, get: (r) => money(r.opening_cash) },
+      { label: "Expected", num: true, get: (r) => money(r.expected_cash) },
+      { label: "Counted", num: true, get: (r) => r.closing_cash == null ? "—" : money(r.closing_cash) },
+      { label: "Difference", num: true, html: diff },
+      { label: "Notes", get: (r) => r.notes || "" },
+    ], rows, { empty: "No sessions in this period." }) + `<p class="muted small">Expected = start cash + cash sales. Cashiers see none of these figures.</p>`;
+  });
+  ["ss-branch", "ss-range", "ss-from", "ss-to"].forEach((id) => ($(id).onchange = load));
+  $("ss-export").onclick = () => csvDownload(`sessions-${today()}.csv`, [
+    ["Cashier", "Branch", "Started", "Ended", "Orders", "Card sales", "Cash sales", "Start cash", "Expected cash", "Counted cash", "Difference", "Notes"],
+    ...rows.map((r) => [r.cashier, branchName(r.branch_id), when(r.opened_at), r.closed_at ? when(r.closed_at) : "Open", r.orders, r.card_sales, r.cash_sales,
+      r.opening_cash, r.expected_cash, r.closing_cash ?? "", r.difference ?? "", r.notes || ""]),
+  ]);
+  load();
+};
+
+// =====================================================================
+//  RECEIPT DESIGN
+// =====================================================================
+VIEWS.receipt = async () => {
+  await loadLookups();
+  A.biz = await q(db.from("businesses").select("*").eq("id", A.biz.id).single());
+  const t = receiptSettings(A.biz);
+  let logo = t.logo_url, logoBlob = null, logoPreview = null;
+  const branch = A.branches.find((b) => b.is_main) || A.branches[0] || {};
+  const missing = [!A.biz.vat_number && "VAT number (Business settings)", !branch.address && "address (Branches)", !branch.phone && "phone (Branches)"].filter(Boolean);
+
+  $("main").innerHTML = `<div class="page-head"><h1>Receipt design</h1><button class="btn" id="r-test">Print a test</button></div>
+    <div class="rdesign">
+      <form id="r-form" class="panel">
+        <div class="sub-h">Top of the receipt</div>
+        <div class="fgrid">
+          ${fieldHtml({ key: "header", label: "Show", type: "select", value: t.header, options: [["name", "Name"], ["logo", "Logo"], ["both", "Logo and name"]] })}
+          ${fieldHtml({ key: "logo_size", label: "Logo size", type: "select", value: t.logo_size, options: [["small", "Small"], ["medium", "Medium"], ["large", "Large"]] })}
+          <div class="full r-logo"><button type="button" class="btn" id="r-upload">Upload logo</button>
+            <button type="button" class="btn ghost" id="r-nologo">Remove logo</button>
+            <input type="file" id="r-file" accept="image/*" class="hidden" />
+            <span class="muted small">Receipt printers print black only, so a dark logo on white looks best.</span></div>
+          ${fieldHtml({ key: "legal_name", label: "Registered business name, if different (used in the ZATCA QR)", value: t.legal_name, full: true })}
+          ${fieldHtml({ key: "show_branch", label: "Branch name", type: "checkbox", value: t.show_branch })}
+          ${fieldHtml({ key: "show_address", label: "Address", type: "checkbox", value: t.show_address })}
+          ${fieldHtml({ key: "show_phone", label: "Phone number", type: "checkbox", value: t.show_phone })}
+        </div>
+        <div class="sub-h">Order</div>
+        <div class="fgrid">
+          ${fieldHtml({ key: "vat_view", label: "Item prices", type: "select", value: t.vat_view, full: true, options: [["included", "Including VAT"], ["excluded", "Before VAT"]] })}
+          ${fieldHtml({ key: "show_cashier", label: "Cashier name", type: "checkbox", value: t.show_cashier })}
+          ${fieldHtml({ key: "show_order_type", label: "Order type", type: "checkbox", value: t.show_order_type })}
+          ${fieldHtml({ key: "show_customer", label: "Customer name or phone", type: "checkbox", value: t.show_customer })}
+        </div>
+        <p class="muted small">Date, time, VAT amount and total are always printed. The ZATCA QR code prints when VAT is on and your VAT number is saved.</p>
+        <div class="sub-h">Bottom and paper</div>
+        <div class="fgrid">
+          ${fieldHtml({ key: "footer", label: "Message at the bottom", type: "textarea", value: t.footer, full: true })}
+          ${fieldHtml({ key: "text_size", label: "Text size", type: "select", value: t.text_size, options: [["normal", "Normal"], ["large", "Large"]] })}
+          ${fieldHtml({ key: "paper", label: "Paper width", type: "select", value: t.paper, options: [["80", "80 mm"], ["58", "58 mm"]] })}
+          ${fieldHtml({ key: "auto_print", label: "Print automatically after payment (the cashier can untick it for each customer)", type: "checkbox", value: t.auto_print, full: true })}
+        </div>
+        <p class="error" id="r-error"></p>
+        <button class="btn primary" type="submit" id="r-save">Save receipt</button>
+      </form>
+      <div class="r-side"><div class="rcpt" id="r-preview"></div>
+        <p class="muted small">Sample order. ${missing.length ? "Not filled in yet: " + esc(missing.join(", ")) + "." : ""}</p></div>
+    </div>
+    <div id="receipt" class="rcpt"></div>`;
+  // printing hides everything outside #receipt, so it must sit directly in <body>
+  document.querySelectorAll("body > #receipt").forEach((x) => x.remove());
+  document.body.appendChild($("receipt"));
+
+  const read = () => ({
+    header: val("header"), logo_size: val("logo_size"), logo_url: logo, legal_name: val("legal_name") || "",
+    show_branch: val("show_branch"), show_address: val("show_address"), show_phone: val("show_phone"),
+    vat_view: val("vat_view"), show_cashier: val("show_cashier"), show_order_type: val("show_order_type"), show_customer: val("show_customer"),
+    footer: val("footer") || "", text_size: val("text_size"), paper: val("paper"), auto_print: val("auto_print"),
+  });
+  const sample = () => {
+    const b = A.biz, sum = 48, rate = b.vat_enabled ? Number(b.vat_rate) / 100 : 0;
+    const sub = b.vat_mode === "inclusive" ? Math.round(sum / (1 + rate) * 100) / 100 : sum;
+    const vat = Math.round((b.vat_mode === "inclusive" ? sum - sub : sum * rate) * 100) / 100;
+    return receiptHtml({
+      biz: { ...b, receipt: { ...read(), logo_url: logoPreview || logo } }, branch, cashier: A.member.full_name || "Cashier",
+      order: { order_no: 27, created_at: new Date(), order_type: "takeaway", subtotal: sub, vat_amount: vat, total: sub + vat, cash_amount: sub + vat, card_amount: 0, customer: "Customer" },
+      lines: [{ name: "Beef Burger", name_ar: "برجر لحم", qty: 2, unit: 22, addons: ["Onion"], note: "" }, { name: "Cola", name_ar: "كولا", qty: 1, unit: 4, addons: [], note: "" }],
+    });
+  };
+  const draw = () => { $("r-preview").innerHTML = sample(); };
+  const setLogo = (url, blob = null) => {
+    if (logoPreview) URL.revokeObjectURL(logoPreview);
+    logo = url; logoBlob = blob; logoPreview = blob ? URL.createObjectURL(blob) : null;
+    if (blob && val("header") === "name") $("f-header").value = "both";
+    draw();
+  };
+  $("r-form").oninput = draw;
+  $("r-form").onchange = draw;
+  $("r-upload").onclick = () => $("r-file").click();
+  $("r-file").onchange = (e) => run(async () => {
+    const f = e.target.files[0]; e.target.value = "";
+    if (f) setLogo(null, await shrinkPhoto(f));
+  });
+  $("r-nologo").onclick = () => { $("f-header").value = "name"; setLogo(null); };
+  $("r-test").onclick = () => printReceipt(sample(), val("paper"));
+  $("r-form").onsubmit = async (e) => {
+    e.preventDefault();
+    $("r-error").textContent = "";
+    $("r-save").disabled = true;
+    try {
+      if (logoBlob) { const url = await uploadPhoto(logoBlob); setLogo(url); }
+      if (val("header") !== "name" && !logo) throw new Error("Upload a logo first, or choose “Name”.");
+      const receipt = read();
+      await q(db.rpc("save_receipt_template", { p_business_id: A.biz.id, p_receipt: receipt }));
+      A.biz.receipt = receipt;
+      toast("Receipt saved. Cashiers get it when they refresh the page.");
+    } catch (err) { $("r-error").textContent = errText(needs07(err)); }
+    finally { $("r-save").disabled = false; }
+  };
+  draw();
+};
 
 // =====================================================================
 //  MENU (categories, products, add-ons)
@@ -971,7 +1117,7 @@ function branchForm(b = {}) {
       { key: "phone", label: "Phone", value: b.phone },
       { key: "whatsapp", label: "WhatsApp", value: b.whatsapp },
       { key: "address", label: "Address", value: b.address, full: true },
-      { key: "is_active", label: b.is_main ? "Active (main branch is always active)" : "Active — cashiers can open shifts here", type: "checkbox", value: b.id ? b.is_active : true },
+      { key: "is_active", label: b.is_main ? "Active (main branch is always active)" : "Active — cashiers can start sessions here", type: "checkbox", value: b.id ? b.is_active : true },
     ],
     onSave: async () => {
       const row = { business_id: A.biz.id, name: val("name"), name_ar: val("name_ar"), phone: val("phone"), whatsapp: val("whatsapp"),

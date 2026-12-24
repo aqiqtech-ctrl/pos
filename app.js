@@ -42,6 +42,7 @@ function show(view) {
 function openModal(id) { $(id).classList.remove("hidden"); }
 function closeModal(id) { $(id).classList.add("hidden"); }
 document.addEventListener("click", (e) => {
+  if (e.target.id === "m-close" && !S.shift) return location.reload(); // session has ended
   if (e.target.matches("[data-close]")) e.target.closest(".modal").classList.add("hidden");
   if (e.target.classList.contains("modal")) e.target.classList.add("hidden");
 });
@@ -120,6 +121,11 @@ $("auth-form").onsubmit = async (e) => {
 document.querySelectorAll(".js-logout").forEach((b) => (b.onclick = async (e) => {
   e.preventDefault();
   if (S.cart.length && !confirm("Clear the current order and sign out?")) return;
+  if (S.shift && !isBoss()) { // cashiers count the drawer before they leave
+    clearOrder();
+    toast("End your session before signing out.", "warn");
+    return openEndSession();
+  }
   await db.auth.signOut();
   location.href = "index.html";
 }));
@@ -202,7 +208,9 @@ $("setup-form").onsubmit = async (e) => {
   }
 };
 
-// ---------- open shift ----------
+const isBoss = () => ["owner", "manager"].includes(S.member?.role);
+
+// ---------- start session ----------
 $("shift-form").onsubmit = async (e) => {
   e.preventDefault();
   $("shift-error").textContent = "";
@@ -223,7 +231,7 @@ async function startPos() {
   show("view-pos");
   $("tb-biz").textContent = S.biz.name;
   $("tb-branch").textContent = S.branch?.name || "";
-  $("tb-cashier").textContent = (S.member.full_name || S.user.email) + " · shift since " +
+  $("tb-cashier").textContent = (S.member.full_name || S.user.email) + " · session since " +
     new Date(S.shift.opened_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   renderOrderTypes();
   await loadMenu();
@@ -463,6 +471,7 @@ $("btn-pay").onclick = () => {
   $("mp-error").textContent = "";
   $("mp-tendered").value = "";
   $("mp-card").value = "";
+  $("mp-print").checked = receiptSettings(S.biz).auto_print;
   setPayMethod("cash");
   // quick cash buttons: exact + next round notes
   const notes = [...new Set([t.total, ...[5, 10, 20, 50, 100, 200, 500].map((n) => Math.ceil(t.total / n) * n)])]
@@ -525,6 +534,7 @@ $("mp-confirm").onclick = async () => {
     openModal("m-done");
     clearOrder();
     refreshLowStock(true);
+    if ($("mp-print").checked) printLast();
   } catch (err) {
     $("mp-error").textContent = errText(err);
   } finally {
@@ -532,42 +542,18 @@ $("mp-confirm").onclick = async () => {
   }
 };
 
-// ---------- receipt ----------
+// ---------- receipt (design comes from Management → Receipt design) ----------
 function buildReceipt(order, change, tendered) {
-  const cur = S.biz.currency;
-  const rows = S.cart.map((l) => `
-    <tr><td>${l.qty} × ${esc(l.product.name)}${l.product.name_ar ? `<div class="sub" dir="rtl">${esc(l.product.name_ar)}</div>` : ""}
-      ${l.addons.length ? `<div class="sub">+ ${l.addons.map((a) => esc(a.name)).join(", ")}</div>` : ""}
-      ${l.note ? `<div class="sub">“${esc(l.note)}”</div>` : ""}</td>
-      <td class="r">${money(unitPrice(l) * l.qty)}</td></tr>`).join("");
-  const when = new Date(order.created_at).toLocaleString();
-  return `
-    <div class="c big">${esc(S.biz.name)}</div>
-    ${S.biz.name_ar ? `<div class="c" dir="rtl">${esc(S.biz.name_ar)}</div>` : ""}
-    <div class="c">${esc(S.branch?.name || "")}</div>
-    ${S.biz.vat_number ? `<div class="c sub">VAT No. ${esc(S.biz.vat_number)}</div>` : ""}
-    <hr>
-    <div class="c big">Order #${order.order_no}</div>
-    <div class="c sub">${esc(ORDER_TYPES[S.orderType] || S.orderType)} · ${esc(when)}</div>
-    <hr>
-    <table>${rows}</table>
-    <hr>
-    <table>
-      <tr><td>Subtotal</td><td class="r">${money(order.subtotal)}</td></tr>
-      <tr><td>VAT</td><td class="r">${money(order.vat_amount)}</td></tr>
-      <tr><td><b>Total</b></td><td class="r"><b>${money(order.total)} ${cur}</b></td></tr>
-      ${order.card_amount > 0 ? `<tr><td>Card</td><td class="r">${money(order.card_amount)}</td></tr>` : ""}
-      ${order.cash_amount > 0 ? `<tr><td>Cash</td><td class="r">${money(tendered || order.cash_amount)}</td></tr>` : ""}
-      ${change > 0 ? `<tr><td>Change</td><td class="r">${money(change)}</td></tr>` : ""}
-    </table>
-    <hr>
-    <div class="c">Thank you · شكراً لزيارتكم</div>`;
+  return receiptHtml({
+    biz: S.biz, branch: S.branch, cashier: S.member.full_name || S.user.email,
+    order: { ...order, order_type: S.orderType, change, tendered,
+      customer: $("cust-name").value.trim() || $("cust-phone").value.trim() },
+    lines: S.cart.map((l) => ({ name: l.product.name, name_ar: l.product.name_ar, qty: l.qty,
+      unit: unitPrice(l), addons: l.addons.map((a) => a.name), note: l.note })),
+  });
 }
-$("md-print").onclick = () => {
-  if (!S.lastReceipt) return;
-  $("receipt").innerHTML = S.lastReceipt;
-  window.print();
-};
+const printLast = () => S.lastReceipt && printReceipt(S.lastReceipt, receiptSettings(S.biz).paper);
+$("md-print").onclick = printLast;
 
 // ---------- low stock ----------
 async function refreshLowStock(alertNew) {
@@ -590,16 +576,21 @@ async function refreshLowStock(alertNew) {
 }
 $("btn-stock").onclick = async () => { await refreshLowStock(false); openModal("m-stock"); };
 
-// ---------- close shift ----------
+// ---------- end session ----------
 $("btn-close-shift").onclick = () => {
   if (S.cart.length) return toast("Finish or clear the current order first.", "warn");
+  openEndSession();
+};
+function openEndSession() {
+  $("mc-info").textContent = `Started ${new Date(S.shift.opened_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })} with ${money(S.shift.opening_cash)} ${S.biz.currency} in the drawer.`;
+  $("mc-info").classList.remove("hidden");
   $("mc-form").classList.remove("hidden");
   $("mc-result").classList.add("hidden");
   $("mc-error").textContent = "";
   $("mc-cash").value = "";
   $("mc-notes").value = "";
   openModal("m-close");
-};
+}
 $("mc-form").onsubmit = async (e) => {
   e.preventDefault();
   const { data, error } = await db.rpc("close_shift", {
@@ -608,11 +599,17 @@ $("mc-form").onsubmit = async (e) => {
     p_notes: $("mc-notes").value.trim() || null,
   });
   if (error) return ($("mc-error").textContent = errText(error));
+  S.shift = null;
+  $("mc-info").classList.add("hidden");
+  // sales figures are for management; the database doesn't send them to a cashier either
   const d = Number(data.difference);
   const cur = S.biz.currency;
   $("mc-form").classList.add("hidden");
   $("mc-result").classList.remove("hidden");
-  $("mc-result").innerHTML = `
+  $("mc-result").innerHTML = !isBoss() ? `
+    <p>Session ended at ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.</p>
+    <div class="summary-row"><span>Cash you counted</span><b>${money(data.closing_cash)} ${cur}</b></div>
+    <div class="modal-actions"><button class="btn primary" id="mc-done">Done</button></div>` : `
     <div class="summary-row"><span>Orders</span><b>${data.orders}</b></div>
     <div class="summary-row"><span>Cash sales</span><b>${money(data.cash_sales)} ${cur}</b></div>
     <div class="summary-row"><span>Card sales</span><b>${money(data.card_sales)} ${cur}</b></div>

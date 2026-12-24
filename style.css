@@ -168,19 +168,36 @@ label.check input { width: auto; }
   .span-2 { grid-column: auto; }
 }
 
-/* ---------- receipt printing (80mm thermal) ---------- */
+/* ---------- receipt: same look in the preview and on paper ---------- */
+.rcpt { color: #000; font-family: "Inter", "IBM Plex Sans Arabic", sans-serif; }
+.rcpt-in { font-size: 12px; line-height: 1.4; width: 72mm; }
+.rcpt-in.p58 { width: 52mm; font-size: 11px; }
+.rcpt-in.lg { font-size: 14px; }
+.rcpt-in.p58.lg { font-size: 12.5px; }
+.rcpt .c { text-align: center; }
+.rcpt .big { font-size: 1.55em; font-weight: 700; line-height: 1.25; }
+.rcpt .mid { font-size: 1.25em; font-weight: 600; }
+.rcpt .sub { font-size: .92em; }
+.rcpt .foot { white-space: pre-line; }
+.rcpt .logo { display: block; margin: 0 auto 6px; max-height: 40mm; object-fit: contain; }
+.rcpt .logo.small { width: 35%; }
+.rcpt .logo.medium { width: 55%; }
+.rcpt .logo.large { width: 85%; }
+.rcpt table { width: 100%; border-collapse: collapse; }
+.rcpt td { padding: 2px 0; vertical-align: top; }
+.rcpt td.r { text-align: right; padding-left: 8px; }
+.rcpt table:not(.meta) td.r { white-space: nowrap; }
+.rcpt .total td { font-size: 1.3em; font-weight: 700; }
+.rcpt hr { border: none; border-top: 1px dashed #000; margin: 6px 0; }
+.rcpt .qr { width: 32mm; margin: 8px auto 0; }
+.rcpt .qr svg { display: block; width: 100%; height: auto; }
 #receipt { display: none; }
 @media print {
   html[data-theme] { color-scheme: light; }
-  html, body { background: #fff; }
-  @page { size: 80mm auto; margin: 4mm; }
+  html, body { background: #fff; height: auto; }
   body > *:not(#receipt) { display: none !important; }
-  #receipt { display: block; width: 72mm; font-family: "Inter", "IBM Plex Sans Arabic", sans-serif; font-size: 12px; color: #000; }
-  #receipt .c { text-align: center; }
-  #receipt .big { font-size: 20px; font-weight: 700; }
-  #receipt table { width: 100%; border-collapse: collapse; }
-  #receipt td { padding: 2px 0; vertical-align: top; }
-  #receipt td.r { text-align: right; white-space: nowrap; }
-  #receipt hr { border: none; border-top: 1px dashed #000; margin: 6px 0; }
-  #receipt .sub { font-size: 11px; }
+  #receipt { display: block; }
 }
+label.print-check { margin: 12px 0 0; padding: 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 15px; }
+
+a.btn { text-decoration: none; display: inline-block; }

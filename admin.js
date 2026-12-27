@@ -403,7 +403,7 @@ VIEWS.orders = async () => {
   $("main").innerHTML = `
     <div class="page-head"><h1>Orders</h1><button class="btn" id="o-export">Export Excel (CSV)</button></div>
     <div class="filters">${branchSelect("o-branch")}${rangeControls("o")}
-      <select id="o-status"><option value="">All statuses</option><option value="paid">Paid</option><option value="void">Voided</option></select>
+      <select id="o-status"><option value="">All statuses</option><option value="paid">Paid</option><option value="void">Voided</option><option value="changed">Changed or returned</option></select>
       <select id="o-type"><option value="">All types</option>${Object.entries(ORDER_TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
     </div>
     <div id="o-body"></div>`;
@@ -413,7 +413,8 @@ VIEWS.orders = async () => {
     let x = db.from("orders").select("*, customers(name, phone)").eq("business_id", A.biz.id)
       .gte("created_at", dayStartIso(from)).lt("created_at", dayEndIso(to)).order("created_at", { ascending: false }).limit(1000);
     if ($("o-branch").value) x = x.eq("branch_id", $("o-branch").value);
-    if ($("o-status").value) x = x.eq("status", $("o-status").value);
+    if ($("o-status").value === "changed") x = x.not("changed_at", "is", null);
+    else if ($("o-status").value) x = x.eq("status", $("o-status").value);
     if ($("o-type").value) x = x.eq("order_type", $("o-type").value);
     rows = await q(x);
     const total = rows.filter((r) => r.status === "paid").reduce((s, r) => s + Number(r.total), 0);
@@ -424,7 +425,7 @@ VIEWS.orders = async () => {
       { label: "Type", get: (r) => ORDER_TYPES[r.order_type] || r.order_type },
       { label: "Customer", get: (r) => r.customers ? (r.customers.name || r.customers.phone) : "" },
       { label: "Payment", get: (r) => PAY[r.payment_method] || r.payment_method },
-      { label: "Status", html: (r) => r.status === "paid" ? pill("Paid", "ok") : pill("Voided", "bad") },
+      { label: "Status", html: (r) => (r.status === "paid" ? pill("Paid", "ok") : pill("Voided", "bad")) + (r.changed_at ? " " + pill("Changed", "warn") : "") },
       { label: "Total", num: true, get: (r) => money(r.total) },
     ], rows, { onRow: true, empty: "No orders in this period." });
     bindRows($("o-body"), rows, orderDetail);
@@ -440,6 +441,16 @@ VIEWS.orders = async () => {
 
 async function orderDetail(o) {
   const lines = await q(db.from("order_lines").select("*, order_line_addons(name, price)").eq("order_id", o.id));
+  const changes = o.changed_at ? await q(db.from("order_changes").select("*").eq("order_id", o.id).order("created_at")) : [];
+  const staff = changes.length ? await q(db.from("business_members").select("user_id, full_name, email").eq("business_id", A.biz.id)) : [];
+  const who = (id) => { const m = staff.find((x) => x.user_id === id); return m?.full_name || m?.email || "Former staff"; };
+  const signed = (n) => (n > 0 ? "+" : "−") + money(Math.abs(n));
+  const changesHtml = changes.map((c) => `<div class="panel" style="margin-top:8px">
+      <div class="muted small">${new Date(c.created_at).toLocaleString()} · ${esc(who(c.created_by))}</div>
+      ${c.returned.map((x) => `<div>↩ Returned ${qty(x.qty)} × ${esc(x.name)} (${money(x.amount)})</div>`).join("")}
+      ${c.added.map((x) => `<div>＋ Added ${qty(x.qty)} × ${esc(x.name)} (${money(x.amount)})</div>`).join("")}
+      ${c.reason ? `<div>Reason: <b>${esc(c.reason)}</b> · ${c.was_made ? "already made, counted as waste" : "not made, back to stock"}</div>` : ""}
+      <div>Total ${money(c.old_total)} → <b>${money(c.new_total)}</b>${Number(c.cash_change) ? ` · cash ${signed(Number(c.cash_change))}` : ""}${Number(c.card_change) ? ` · card ${signed(Number(c.card_change))}` : ""}</div></div>`).join("");
   const html = `
     <p class="muted">${esc(branchName(o.branch_id))} · ${esc(ORDER_TYPES[o.order_type] || o.order_type)} · ${new Date(o.created_at).toLocaleString()}</p>
     <table class="detail-lines">${lines.map((l) => `<tr><td>${qty(l.qty)} × ${esc(l.name)}
@@ -450,7 +461,8 @@ async function orderDetail(o) {
       <tr><td><b>Total</b></td><td class="r"><b>${money(o.total)} ${A.biz.currency}</b></td></tr>
       <tr><td>Paid by ${esc(PAY[o.payment_method] || o.payment_method)}</td><td class="r">cash ${money(o.cash_amount)} · card ${money(o.card_amount)}</td></tr>
     </table>
-    ${o.status === "void" ? `<p>${pill("Voided", "bad")} ${o.voided_at ? new Date(o.voided_at).toLocaleString() : ""}</p>` : ""}`;
+    ${o.status === "void" ? `<p>${pill("Voided", "bad")} ${o.voided_at ? new Date(o.voided_at).toLocaleString() : ""}</p>` : ""}
+    ${changes.length ? `<div class="sub-h">Changes to this order</div>${changesHtml}` : ""}`;
   openModal({
     title: `Order #${o.order_no}`, html,
     saveLabel: "Void order", hideSave: o.status !== "paid",
@@ -606,194 +618,7 @@ VIEWS.receipt = async () => {
   draw();
 };
 
-// =====================================================================
-//  MENU (categories, products, add-ons)
-// =====================================================================
-let menuTab = "products";
-VIEWS.menu = async () => {
-  await loadLookups();
-  $("main").innerHTML = `
-    <div class="page-head"><h1>Menu</h1><button class="btn primary" id="m-add"></button></div>
-    <div class="tabs">
-      <button data-t="products">Products</button><button data-t="categories">Categories</button><button data-t="addons">Add-ons</button>
-    </div>
-    <div class="filters" id="m-filters"></div>
-    <div id="m-body"></div>`;
-  document.querySelectorAll(".tabs button").forEach((b) => {
-    b.classList.toggle("on", b.dataset.t === menuTab);
-    b.onclick = () => { menuTab = b.dataset.t; VIEWS.menu(); };
-  });
-  const body = $("m-body");
-
-  if (menuTab === "categories") {
-    $("m-add").textContent = "+ Category";
-    $("m-add").onclick = () => categoryForm();
-    const rows = A.categories;
-    body.innerHTML = table([
-      { label: "Name", get: (r) => r.name }, { label: "Arabic", get: (r) => r.name_ar || "" },
-      { label: "Order", num: true, get: (r) => r.sort_order },
-      { label: "Products", num: true, get: (r) => A.products.filter((p) => p.category_id === r.id).length },
-      { label: "Status", html: (r) => r.is_active ? pill("Active", "ok") : pill("Hidden") },
-    ], rows, { onRow: true, empty: "No categories yet." });
-    bindRows(body, rows, categoryForm);
-  }
-
-  if (menuTab === "addons") {
-    $("m-add").textContent = "+ Add-on";
-    $("m-add").onclick = () => addonForm();
-    const rows = A.addons;
-    body.innerHTML = table([
-      { label: "Add-on", get: (r) => r.name }, { label: "Arabic", get: (r) => r.name_ar || "" },
-      { label: "Price", num: true, html: (r) => Number(r.price) ? money(r.price) : pill("Free") },
-      { label: "Status", html: (r) => r.is_active ? pill("Active", "ok") : pill("Hidden") },
-    ], rows, { onRow: true, empty: "No add-ons yet. Add options like tomato, onion or jalapeño." });
-    bindRows(body, rows, addonForm);
-  }
-
-  if (menuTab === "products") {
-    $("m-add").textContent = "+ Product";
-    $("m-add").onclick = () => productForm();
-    $("m-filters").innerHTML = `<select id="m-cat"><option value="">All categories</option>${A.categories.map((c) =>
-      `<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select><input id="m-search" placeholder="Search…" />`;
-    const render = () => {
-      const cat = $("m-cat").value, s = $("m-search").value.trim().toLowerCase();
-      const rows = A.products.filter((p) => (!cat || p.category_id === cat) && (!s || p.name.toLowerCase().includes(s) || (p.name_ar || "").includes(s)));
-      body.innerHTML = table([
-        { label: "", html: (r) => pictureHtml(r, "thumb") },
-        { label: "Product", html: (r) => `${esc(r.name)}${r.name_ar ? `<div class="muted small" dir="rtl">${esc(r.name_ar)}</div>` : ""}` },
-        { label: "Category", get: (r) => A.categories.find((c) => c.id === r.category_id)?.name || "—" },
-        { label: "Calories", num: true, get: (r) => r.calories ?? "" },
-        { label: "Price", num: true, get: (r) => money(r.price) },
-        { label: "", html: (r) => [r.is_combo ? pill("Combo", "acc") : "", r.is_active ? pill("On sale", "ok") : pill("Hidden")].join(" ") },
-      ], rows, { onRow: true, empty: "No products yet." });
-      bindRows(body, rows, productForm);
-    };
-    $("m-cat").onchange = render;
-    $("m-search").oninput = render;
-    render();
-  }
-};
-
-function categoryForm(c = {}) {
-  openModal({
-    title: c.id ? "Edit category" : "New category",
-    fields: [
-      { key: "name", label: "Name", value: c.name, required: true },
-      { key: "name_ar", label: "Arabic name", value: c.name_ar, dir: "rtl" },
-      { key: "sort_order", label: "Display order", type: "number", value: c.sort_order ?? A.categories.length + 1 },
-      { key: "is_active", label: "Show on menu", type: "checkbox", value: c.id ? c.is_active : true },
-    ],
-    onSave: async () => {
-      const row = { business_id: A.biz.id, name: val("name"), name_ar: val("name_ar"), sort_order: val("sort_order") ?? 0, is_active: val("is_active") };
-      if (c.id) await q(db.from("categories").update(row).eq("id", c.id));
-      else await q(db.from("categories").insert(row));
-      toast("Category saved"); VIEWS.menu();
-    },
-  });
-}
-
-function addonForm(a = {}) {
-  openModal({
-    title: a.id ? "Edit add-on" : "New add-on",
-    fields: [
-      { key: "name", label: "Name", value: a.name, required: true, placeholder: "Jalapeño" },
-      { key: "name_ar", label: "Arabic name", value: a.name_ar, dir: "rtl" },
-      { key: "price", label: "Extra price (0 = free)", type: "number", step: "0.01", value: a.price ?? 0 },
-      { key: "is_active", label: "Available", type: "checkbox", value: a.id ? a.is_active : true },
-    ],
-    onSave: async () => {
-      const row = { business_id: A.biz.id, name: val("name"), name_ar: val("name_ar"), price: val("price") ?? 0, is_active: val("is_active") };
-      if (a.id) await q(db.from("addon_options").update(row).eq("id", a.id));
-      else await q(db.from("addon_options").insert(row));
-      toast("Add-on saved"); VIEWS.menu();
-    },
-  });
-}
-
-async function productForm(p = {}) {
-  const [links, combo, recipe] = p.id ? await Promise.all([
-    q(db.from("product_addons").select("addon_id").eq("product_id", p.id)),
-    q(db.from("combo_items").select("item_product_id, qty").eq("combo_product_id", p.id)),
-    q(db.from("recipes").select("inventory_item_id, qty").eq("product_id", p.id)),
-  ]) : [[], [], []];
-  const linked = new Set(links.map((l) => l.addon_id));
-  const others = A.products.filter((x) => x.id !== p.id && !x.is_combo);
-
-  let savePicture;
-  openModal({
-    title: p.id ? `Edit ${p.name}` : "New product", wide: true,
-    fields: [
-      { key: "name", label: "Name", value: p.name, required: true },
-      { key: "name_ar", label: "Arabic name", value: p.name_ar, dir: "rtl" },
-      { key: "category_id", label: "Category", type: "select", value: p.category_id || "",
-        options: [["", "— none —"], ...A.categories.map((c) => [c.id, c.name])] },
-      { key: "price", label: `Price (${A.biz.currency})`, type: "number", step: "0.01", value: p.price ?? "", required: true },
-      { key: "calories", label: "Calories (kcal)", type: "number", value: p.calories ?? "" },
-      { key: "sort_order", label: "Display order", type: "number", value: p.sort_order ?? 0 },
-      { key: "image_url", label: "Picture on the cashier screen", type: "picture", value: p.image_url },
-      { key: "description", label: "Description", type: "textarea", value: p.description, full: true },
-      { key: "is_active", label: "On sale", type: "checkbox", value: p.id ? p.is_active : true },
-      { key: "show_on_emenu", label: "Show on e-menu", type: "checkbox", value: p.id ? p.show_on_emenu : true },
-      { key: "is_combo", label: "This is a combo (made of other products)", type: "checkbox", value: p.is_combo, full: true },
-    ],
-    html: `
-      <div class="sub-h">Add-ons the cashier can choose</div>
-      ${A.addons.length ? `<div class="checks">${A.addons.map((a) => `<label><input type="checkbox" class="pa" value="${a.id}" ${linked.has(a.id) ? "checked" : ""}/>
-        ${esc(a.name)} <span class="muted small">${Number(a.price) ? "+" + money(a.price) : "free"}</span></label>`).join("")}</div>`
-        : `<p class="muted small">No add-ons yet — create them in the Add-ons tab.</p>`}
-      <div id="combo-box" class="${p.is_combo ? "" : "hidden"}">
-        <div class="sub-h">Combo contents</div>
-        <div class="rows" id="combo-rows"></div>
-        <button type="button" class="btn ghost" id="combo-add">+ Item in combo</button>
-      </div>
-      <div class="sub-h">Recipe — what one unit uses from inventory</div>
-      <p class="muted small">Stock is deducted automatically on every sale.${p.is_combo ? " For combos, the items' own recipes are used too." : ""}</p>
-      <div class="rows" id="rec-rows"></div>
-      <button type="button" class="btn ghost" id="rec-add">+ Ingredient</button>`,
-    onSave: async () => {
-      const row = {
-        business_id: A.biz.id, name: val("name"), name_ar: val("name_ar"), category_id: val("category_id"),
-        price: val("price") ?? 0, calories: val("calories"), sort_order: val("sort_order") ?? 0, 
-        description: val("description"), is_active: val("is_active"), show_on_emenu: val("show_on_emenu"), is_combo: val("is_combo"),
-      };
-      const comboRows = [...document.querySelectorAll("#combo-rows .rowline")].map((l) => ({
-        item_product_id: l.querySelector("select").value, qty: Number(l.querySelector("input").value || 1) })).filter((r) => r.item_product_id);
-      const recRows = [...document.querySelectorAll("#rec-rows .rowline")].map((l) => ({
-        inventory_item_id: l.querySelector("select").value, qty: Number(l.querySelector("input").value || 0) })).filter((r) => r.inventory_item_id && r.qty > 0);
-      const addonIds = [...document.querySelectorAll(".pa:checked")].map((c) => c.value);
-      if (row.is_combo && !comboRows.length) throw new Error("Add at least one item to the combo");
-      if (new Set(recRows.map((r) => r.inventory_item_id)).size !== recRows.length) throw new Error("An ingredient is listed twice");
-      if (new Set(comboRows.map((r) => r.item_product_id)).size !== comboRows.length) throw new Error("A combo item is listed twice");
-
-      row.image_url = await savePicture();
-      let id = p.id;
-      if (id) await q(db.from("products").update(row).eq("id", id));
-      else id = (await q(db.from("products").insert(row).select("id").single())).id;
-
-      const b = A.biz.id;
-      await q(db.from("product_addons").delete().eq("product_id", id));
-      if (addonIds.length) await q(db.from("product_addons").insert(addonIds.map((a) => ({ business_id: b, product_id: id, addon_id: a }))));
-      await q(db.from("combo_items").delete().eq("combo_product_id", id));
-      if (row.is_combo && comboRows.length) await q(db.from("combo_items").insert(comboRows.map((r) => ({ business_id: b, combo_product_id: id, ...r }))));
-      await q(db.from("recipes").delete().eq("product_id", id));
-      if (recRows.length) await q(db.from("recipes").insert(recRows.map((r) => ({ business_id: b, product_id: id, ...r }))));
-      toast("Product saved"); VIEWS.menu();
-    },
-  });
-
-  savePicture = bindPictureField(p.image_url);
-  const addCombo = rowsEditor("combo-rows", combo, (r) => `<div class="rowline two">
-    <select><option value="">Choose product…</option>${others.map((o) => `<option value="${o.id}" ${o.id === r.item_product_id ? "selected" : ""}>${esc(o.name)}</option>`).join("")}</select>
-    <input type="number" min="0.01" step="0.01" value="${r.qty ?? 1}" title="Quantity" />
-    <button type="button" class="x">×</button></div>`);
-  $("combo-add").onclick = () => addCombo();
-  const addRec = rowsEditor("rec-rows", recipe, (r) => `<div class="rowline two">
-    <select><option value="">Choose inventory item…</option>${itemOptions(r.inventory_item_id)}</select>
-    <input type="number" min="0" step="0.001" value="${r.qty ?? 1}" title="Quantity per unit" />
-    <button type="button" class="x">×</button></div>`);
-  $("rec-add").onclick = () => addRec();
-  $("f-is_combo").onchange = (e) => $("combo-box").classList.toggle("hidden", !e.target.checked);
-}
+// The Menu page is in admin-menu.js
 
 // =====================================================================
 //  INVENTORY

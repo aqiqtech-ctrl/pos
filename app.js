@@ -248,7 +248,7 @@ async function loadMenu() {
   for (const r of [cats, prods, pa]) if (r.error) return toast(errText(r.error), "err");
 
   S.categories = cats.data;
-  S.products = prods.data;
+  S.products = prods.data.filter((p) => p.show_on_pos !== false); // the e-menu has its own switch
   S.addons = {};
   for (const row of pa.data) {
     const a = row.addon_options;
@@ -274,12 +274,23 @@ function renderCats() {
 
 $("search").oninput = (e) => { S.search = e.target.value.trim().toLowerCase(); renderProducts(); };
 
-function renderProducts() {
-  const list = S.products.filter((p) =>
-    (S.cat === "all" || p.category_id === S.cat) &&
-    (!S.search || p.name.toLowerCase().includes(S.search) || (p.name_ar || "").includes(S.search))
-  );
-  $("products").innerHTML = list.map((p) => `
+// how the menu looks: remembered on this device
+const MENU_VIEWS = { list: "☰ List", grid: "▦ Grid", large: "▣ Large" };
+S.view = MENU_VIEWS[store.get("pos_view")] ? store.get("pos_view") : "grid";
+S.grouped = store.get("pos_grouped") === "1";
+function renderViewSwitch() {
+  $("view-switch").innerHTML = Object.entries(MENU_VIEWS).map(([k, v]) =>
+    `<button type="button" data-v="${k}" class="${S.view === k ? "on" : ""}">${v}</button>`).join("") +
+    `<button type="button" data-g class="${S.grouped ? "on" : ""}">By category</button>`;
+  $("view-switch").querySelectorAll("button").forEach((b) => (b.onclick = () => {
+    if (b.dataset.v) { S.view = b.dataset.v; store.set("pos_view", S.view); }
+    else { S.grouped = !S.grouped; store.set("pos_grouped", S.grouped ? "1" : "0"); }
+    renderViewSwitch(); renderProducts();
+  }));
+}
+renderViewSwitch();
+
+const productHtml = (p) => `
     <button class="product" data-id="${p.id}">
       ${pictureHtml(p, "pic")}
       ${p.is_combo ? `<span class="tag">Combo</span>` : ""}
@@ -289,8 +300,25 @@ function renderProducts() {
         <span class="price">${money(p.price)}</span>
         ${p.calories != null ? `<span class="cal">${p.calories} kcal</span>` : ""}
       </span>
-    </button>`).join("") || `<p class="muted">No items.</p>`;
-  $("products").querySelectorAll(".product").forEach((b) => (b.onclick = () => pickProduct(b.dataset.id)));
+    </button>`;
+
+function renderProducts() {
+  const list = S.products.filter((p) =>
+    (S.cat === "all" || p.category_id === S.cat) &&
+    (!S.search || p.name.toLowerCase().includes(S.search) || (p.name_ar || "").includes(S.search))
+  );
+  const box = $("products");
+  box.className = "products v-" + S.view;
+  if (!list.length) box.innerHTML = `<p class="muted">No items.</p>`;
+  else if (!S.grouped) box.innerHTML = list.map(productHtml).join("");
+  else {
+    const known = new Set(S.categories.map((c) => c.id));
+    const groups = [...S.categories.map((c) => [c, list.filter((p) => p.category_id === c.id)]),
+      [{ name: "Other", name_ar: "أخرى" }, list.filter((p) => !known.has(p.category_id))]];
+    box.innerHTML = groups.filter(([, items]) => items.length).map(([c, items]) =>
+      `<h3 class="cat-h">${esc(c.name)}${c.name_ar ? ` <span class="ar">· ${esc(c.name_ar)}</span>` : ""}</h3>${items.map(productHtml).join("")}`).join("");
+  }
+  box.querySelectorAll(".product").forEach((b) => (b.onclick = () => pickProduct(b.dataset.id)));
 }
 
 function renderOrderTypes() {

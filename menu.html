@@ -27,6 +27,17 @@
   .item img { width:76px; height:76px; object-fit:cover; border-radius:10px; flex:none; }
   .item .t { flex:1; min-width:0; } .item b { display:block; } .item .price { font-weight:700; color:var(--accent); }
   .item .plus { flex:none; width:36px; height:36px; border-radius:10px; background:var(--soft); color:var(--accent); display:grid; place-items:center; font-size:22px; font-weight:700; }
+  .views { display:flex; gap:6px; margin:2px 0 12px; }
+  .views button { border:1px solid var(--line); background:var(--panel); border-radius:10px; min-height:44px; padding:0 14px; font-size:14px; font-weight:600; }
+  .views button.on { background:var(--soft); border-color:var(--accent); color:var(--accent); }
+  .cat-h { font-size:18px; margin:18px 0 10px; grid-column:1/-1; } .cat-h:first-child { margin-top:4px; }
+  .item .ph { width:76px; height:76px; border-radius:10px; flex:none; object-fit:cover; } .ico { display:grid; place-items:center; background:var(--soft); font-size:38px; line-height:1; }
+  .v-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .v-grid .item, .v-large .item { flex-direction:column; align-items:stretch; margin:0; padding:0 0 12px; overflow:hidden; position:relative; gap:10px; }
+  .v-grid .item .ph { width:100%; height:130px; border-radius:0; } .v-grid .ico { font-size:58px; }
+  .v-large { display:grid; gap:16px; } .v-large .item .ph { width:100%; height:240px; border-radius:0; } .v-large .ico { font-size:104px; } .v-large .item b { font-size:19px; }
+  .v-grid .t, .v-large .t { padding:0 12px; } .v-grid .plus, .v-large .plus { position:absolute; bottom:12px; inset-inline-end:12px; }
+  .v-grid .t { padding-bottom:40px; } .v-grid .desc { display:none; }
   .foot { position:fixed; inset-inline:0; bottom:0; padding:12px 16px calc(12px + env(safe-area-inset-bottom)); background:linear-gradient(transparent,var(--bg) 35%); z-index:3; }
   .main { display:flex; justify-content:space-between; align-items:center; gap:12px; width:100%; max-width:648px; margin:0 auto; min-height:54px; border:0; border-radius:14px; background:var(--accent); color:#fff; font-weight:700; padding:0 18px; }
   .main.center { justify-content:center; } .main:disabled { opacity:.5; }
@@ -57,13 +68,14 @@
 
 <main id="v-menu" class="hidden">
   <nav><div class="wrap" id="cats"></div></nav>
-  <div class="wrap"><div id="closed" class="closed hidden"></div><div id="items"></div><div style="height:100px"></div></div>
+  <div class="wrap"><div id="closed" class="closed hidden"></div><div class="views" id="views"></div><div id="items"></div><div style="height:100px"></div></div>
   <div class="foot hidden" id="bar"><button class="main" id="open-cart"><span id="bar-n"></span><span id="bar-t"></span></button></div>
 </main>
 <main id="v-state" class="hidden"><div class="wrap state" id="state"></div></main>
 <div id="sheet" class="sheet hidden" role="dialog" aria-modal="true"><div class="box" id="box"></div></div>
 
 <script src="config.js"></script>
+<script src="ui.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/moyasar-payment-form@2.3.4/dist/moyasar.umd.min.js"></script>
 <script>
 // Aqiq Tech POS: menu.html, the customer e-menu.
@@ -82,7 +94,7 @@ const store = {
 };
 
 const T = {
-  ar: { all: "الكل", closed: "لا نستقبل الطلبات الإلكترونية الآن. يمكنك تصفح المنيو.", add: "أضف للطلب", extras: "الإضافات", free: "مجاناً",
+  ar: { list: "قائمة", grid: "شبكة", large: "صور كبيرة", other_cat: "أخرى", all: "الكل", closed: "لا نستقبل الطلبات الإلكترونية الآن. يمكنك تصفح المنيو.", add: "أضف للطلب", extras: "الإضافات", free: "مجاناً",
     note: "ملاحظة (اختياري)", cart: "طلبك", view: "عرض الطلب", name: "الاسم", phone: "رقم الجوال", pay: "متابعة للدفع", total: "الإجمالي",
     vat: "ضريبة القيمة المضافة", vatin: "شامل الضريبة", pickup: "الاستلام من الفرع", payt: "الدفع", back: "رجوع", confirming: "نتأكد من الدفع…",
     paid: "تم الدفع", yourno: "رقم طلبك", s1: "استلمنا طلبك", s2: "قيد التحضير", s3: "جاهز للاستلام", done: "تم تسليم الطلب. بالعافية!",
@@ -91,7 +103,7 @@ const T = {
     help: "وصلت عملية الدفع لكنها لم ترتبط بالطلب", help2: "لا تدفع مرة أخرى. اعرض هذا الرقم على الكاشير:", again: "طلب جديد",
     bad: "هذا المنيو غير متاح", badlink: "افتح المنيو من رابط المحل.", net: "تعذر الاتصال. تأكد من الإنترنت وحاول مرة أخرى.", void: "تم إلغاء الطلب. تواصل مع المحل.",
     test: "وضع تجريبي: لن يتم خصم أي مبلغ", empty: "لا توجد أصناف", close: "إغلاق", nopay: "تعذر تحميل نموذج الدفع. حدّث الصفحة.", kcal: "سعرة", other: "English", cur: "ر.س" },
-  en: { all: "All", closed: "We're not taking online orders right now. You can still browse the menu.", add: "Add to order", extras: "Add-ons", free: "Free",
+  en: { list: "List", grid: "Grid", large: "Large pictures", other_cat: "Other", all: "All", closed: "We're not taking online orders right now. You can still browse the menu.", add: "Add to order", extras: "Add-ons", free: "Free",
     note: "Note (optional)", cart: "Your order", view: "View order", name: "Name", phone: "Mobile number", pay: "Continue to payment", total: "Total",
     vat: "VAT", vatin: "VAT included", pickup: "Pick up at the branch", payt: "Payment", back: "Back", confirming: "Confirming your payment…",
     paid: "Paid", yourno: "Your order number", s1: "Order received", s2: "Being prepared", s3: "Ready to pick up", done: "Order picked up. Enjoy!",
@@ -158,11 +170,19 @@ function drawMenu() {
     `<button data-c="${esc(c.id)}" class="${c.id === cat ? "on" : ""}">${esc(nm(c))}</button>`).join("");
   $("cats").querySelectorAll("button").forEach((b) => (b.onclick = () => { cat = b.dataset.c; drawMenu(); }));
   const list = M.products.filter((p) => cat === "all" || p.category_id === cat);
-  $("items").innerHTML = list.map((p) => `<button class="item" data-p="${esc(p.id)}">
-      ${/^https:\/\//i.test(p.image_url || "") ? `<img src="${esc(p.image_url)}" alt="" loading="lazy" />` : ""}
-      <span class="t"><b>${esc(nm(p))}</b>${p.description ? `<span class="muted">${esc(p.description)}</span><br>` : ""}
+  const look = ["list", "grid", "large"].includes(store.get("em_view")) ? store.get("em_view") : "list";
+  $("views").innerHTML = ["list", "grid", "large"].map((v) => `<button data-v="${v}" class="${v === look ? "on" : ""}">${t(v)}</button>`).join("");
+  $("views").querySelectorAll("button").forEach((b) => (b.onclick = () => { store.set("em_view", b.dataset.v); drawMenu(); }));
+  const card = (p) => `<button class="item" data-p="${esc(p.id)}">
+      ${pictureHtml(/^https:\/\//i.test(p.image_url || "") || isIcon(p.image_url) ? p : { ...p, image_url: null }, "ph")}
+      <span class="t"><b>${esc(nm(p))}</b>${p.description ? `<span class="muted desc">${esc(p.description)}<br></span>` : ""}
       <span class="price">${money(p.price)}</span>${p.calories != null ? ` <span class="muted">· ${esc(p.calories)} ${t("kcal")}</span>` : ""}</span>
-      ${M.open ? `<span class="plus" aria-hidden="true">+</span>` : ""}</button>`).join("") || `<p class="muted">${t("empty")}</p>`;
+      ${M.open ? `<span class="plus" aria-hidden="true">+</span>` : ""}</button>`;
+  const rest = list.filter((p) => !used.some((c) => c.id === p.category_id));
+  const groups = cat === "all" && used.length ? [...used.map((c) => [nm(c), list.filter((p) => p.category_id === c.id)]), [t("other_cat"), rest]] : [["", list]];
+  $("items").className = "v-" + look;
+  $("items").innerHTML = groups.filter(([, g]) => g.length).map(([h, g]) =>
+    (h ? `<h2 class="cat-h">${esc(h)}</h2>` : "") + g.map(card).join("")).join("") || `<p class="muted">${t("empty")}</p>`;
   $("items").querySelectorAll(".item").forEach((b) => (b.onclick = () => M.open && itemSheet(M.products.find((p) => p.id === b.dataset.p))));
   drawBar();
 }

@@ -201,3 +201,59 @@ label.check input { width: auto; }
 label.print-check { margin: 12px 0 0; padding: 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 15px; }
 
 a.btn { text-decoration: none; display: inline-block; }
+
+/* ---------- menu views: list, grid, large pictures, by category ---------- */
+.search { display: flex; gap: 8px; flex-wrap: wrap; }
+.search > input { flex: 1; min-width: 160px; }
+.view-switch { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.view-switch button { font: inherit; font-size: 13px; font-weight: 600; min-height: 40px; padding: 0 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); cursor: pointer; white-space: nowrap; }
+.view-switch button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.cat-h { grid-column: 1 / -1; margin: 10px 0 0; font-size: 16px; }
+.cat-h:first-child { margin-top: 0; }
+.products.v-large { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.products.v-large .pic { height: 170px; }
+.products.v-large .pic.ico { font-size: 84px; }
+.products.v-large .n { font-size: 17px; }
+.products.v-large .price { font-size: 18px; }
+.products.v-list { grid-template-columns: 1fr; gap: 6px; }
+.products.v-list .product { flex-direction: row; align-items: center; gap: 12px; min-height: 56px; padding: 6px 12px 6px 6px; }
+.products.v-list .pic { width: 44px; height: 44px; margin: 0; }
+.products.v-list .pic.ico { font-size: 24px; }
+.products.v-list .tag { align-self: center; order: 1; }
+.products.v-list .ar { flex: 1; text-align: left; }
+.products.v-list .foot { margin: 0 0 0 auto; gap: 14px; flex-direction: row-reverse; order: 2; }
+
+/* management menu: the same cards, plus where each product is shown */
+.products.manage { overflow: visible; }
+.products.manage .where { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.products.manage.v-list .where { margin: 0; order: 3; }
+.products .off { opacity: .55; }
+.tbl input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent); cursor: pointer; }
+.imp-err { background: var(--danger-soft); color: var(--danger); border-radius: 10px; padding: 10px 12px; margin: 10px 0; font-size: 14px; max-height: 160px; overflow-y: auto; }
+
+.products { grid-auto-rows: max-content; }
+@media (max-width: 860px) {
+  .topbar { flex-wrap: wrap; gap: 8px 14px; }
+  .topactions { width: 100%; overflow-x: auto; padding-bottom: 2px; }
+  .topactions .btn { flex: none; padding: 9px 12px; }
+  .pos { grid-template-columns: minmax(0, 1fr); }
+  .menu-side, .cart-side { min-width: 0; }
+  .products.v-large { grid-template-columns: 1fr; }
+}
+
+/* ---------- changing a paid order ---------- */
+.edit-box { border: 2px solid var(--accent); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 6px; max-height: 45%; overflow-y: auto; flex: none; }
+.edit-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.old-line { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; border-top: 1px solid var(--line); padding-top: 6px; }
+.old-line.back .n { color: var(--danger); }
+.old-line .ret { display: inline-flex; align-items: center; gap: 6px; }
+.old-line .ret button { width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; }
+.old-line .ret button:disabled { opacity: .35; }
+.old-line .ret b { min-width: 20px; text-align: center; }
+.order-row { width: 100%; text-align: left; font: inherit; background: var(--panel); cursor: pointer; margin-bottom: 8px; }
+.order-row:disabled { opacity: .55; cursor: default; }
+.reasons { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
+.reasons button { font: inherit; font-size: 13px; font-weight: 600; min-height: 48px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); cursor: pointer; padding: 6px 8px; }
+.reasons button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.seg.two { grid-template-columns: 1fr 1fr; }
+.ask { font-size: 14px; font-weight: 600; margin: 4px 0 8px; }

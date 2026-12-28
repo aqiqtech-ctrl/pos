@@ -87,7 +87,7 @@ $("auth-toggle").onclick = (e) => {
   $("mode-box").classList.toggle("hidden", signUpMode); // a new account is always the owner
   $("auth-title").textContent = signUpMode ? "Create account" : "Sign in";
   $("auth-submit").textContent = signUpMode ? "Create account" : "Sign in";
-  $("auth-toggle").textContent = signUpMode ? "Already have an account? Sign in" : "New business? Create an account";
+  $("auth-toggle").textContent = signUpMode ? "Already have an account? Sign in" : "First time here? Create an account";
   $("auth-error").textContent = "";
 };
 
@@ -141,7 +141,10 @@ async function boot() {
   // memberships include deactivated ones, so we can tell the user instead of showing "set up a business"
   const { data: members, error } = await db.rpc("my_memberships");
   if (error) return toast(errText(error), "err");
-  if (!members.length) return show("view-setup");
+  if (!members.length) { // staff not added yet, or a new owner: let them say which
+    document.querySelectorAll(".js-email").forEach((b) => (b.textContent = user.email));
+    return show("view-nolink");
+  }
   const active = members.find((m) => m.is_active);
   if (!active) return show("view-blocked");
   S.member = active;
@@ -182,10 +185,25 @@ async function boot() {
   show("view-shift");
 }
 
+// ---------- signed in, but no shop ----------
+$("nolink-check").onclick = async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  $("nolink-error").textContent = "";
+  try {
+    await boot();
+    if (!$("view-nolink").classList.contains("hidden")) $("nolink-error").textContent = "Not added yet. Check that the email in Staff is spelled exactly like the one above.";
+  } finally { btn.disabled = false; }
+};
+$("nolink-new").onclick = (e) => { e.preventDefault(); show("view-setup"); };
+$("setup-back").onclick = (e) => { e.preventDefault(); show("view-nolink"); };
+
 // ---------- create business ----------
 $("setup-form").onsubmit = async (e) => {
   e.preventDefault();
   $("setup-error").textContent = "";
+  if ($("setup-submit").disabled) return;
+  $("setup-submit").disabled = true; // one press, one business
   try {
     const { data: bizId, error } = await db.rpc("create_business", {
       p_name: $("s-name").value.trim(),
@@ -205,6 +223,8 @@ $("setup-form").onsubmit = async (e) => {
     await boot();
   } catch (err) {
     $("setup-error").textContent = errText(err);
+  } finally {
+    $("setup-submit").disabled = false;
   }
 };
 

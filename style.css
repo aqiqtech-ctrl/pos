@@ -257,3 +257,11 @@ a.btn { text-decoration: none; display: inline-block; }
 .reasons button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .seg.two { grid-template-columns: 1fr 1fr; }
 .ask { font-size: 14px; font-weight: 600; margin: 4px 0 8px; }
+
+/* ---------- sold out ---------- */
+.product { position: relative; }
+.product.sold > *:not(.sold-tag) { opacity: .4; filter: grayscale(1); }
+.sold-tag { position: absolute; top: 8px; inset-inline-start: 8px; background: #1c1b19; color: #fff; font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 8px; }
+.sold-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--accent-soft); border: 2px solid var(--accent); border-radius: 12px; padding: 8px 12px; font-size: 14px; }
+.products.marking .product { border-style: dashed; border-color: var(--accent); }
+.topactions .btn.on { background: var(--accent-soft); color: var(--accent); }

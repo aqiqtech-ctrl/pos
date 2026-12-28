@@ -7,6 +7,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#c2410c" />
+  <link rel="icon" type="image/png" href="/icon-192.png" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
   <script src="ui.js"></script>
 </head>
 <body>
@@ -33,6 +37,7 @@
         <a href="#" id="auth-toggle">New business? Create an account</a>
       </p>
       <button type="button" class="btn ghost small js-theme">🌙 Dark</button>
+      <button type="button" class="btn ghost small hidden js-install">⬇ Install app</button>
       <p class="error" id="auth-error"></p>
     </div>
   </section>
@@ -243,5 +248,7 @@
   <script src="app.js"></script>
   <script src="online.js"></script>
   <script src="changes.js"></script>
+  <script src="soldout.js"></script>
+  <script src="pwa.js"></script>
 </body>
 </html>

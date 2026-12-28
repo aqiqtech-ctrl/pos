@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "Aqiq POS",
+  "short_name": "Aqiq POS",
+  "description": "Cashier and management for restaurants and cafés. عقيق كاشير",
+  "lang": "en",
+  "start_url": "/index.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f2ee",
+  "theme_color": "#c2410c",
+  "categories": ["business", "food"],
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Cashier", "url": "/index.html", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Management", "url": "/admin.html", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

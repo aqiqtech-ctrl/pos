@@ -169,14 +169,17 @@ const XL = [
   ["show_on_emenu", "E-menu", 10, "emenu, online menu, المنيو الالكتروني"],
   ["sort_order", "Display order", 13, "order, sort, الترتيب"],
   ["image_url", "Picture link", 30, "picture, image, photo, image url, رابط الصورة, الصورة"],
+  ["addons", "Add-ons", 34, "addons, extras, الاضافات, الإضافات"],
   ["id", "ID (do not change)", 38, "id"],
 ];
 const FLAGS = ["is_active", "show_on_pos", "show_on_emenu"];
 const flat = (s) => String(s ?? "").trim().toLowerCase().replace(/[أإآ]/g, "ا").replace(/\s+/g, " ");
 const XL_KEYS = Object.fromEntries(XL.flatMap(([k, title, , more]) => [title, ...more.split(",")].map((t) => [flat(t), k])));
 
+const fetchLinks = () => q(db.from("product_addons").select("product_id, addon_id").eq("business_id", A.biz.id));
+
 async function exportMenu() {
-  const X = await loadExcel();
+  const [X, links] = await Promise.all([loadExcel(), fetchLinks()]);
   const wb = new X.Workbook();
   const ws = wb.addWorksheet("Menu", { views: [{ state: "frozen", ySplit: 1 }] });
   ws.columns = XL.map(([key, header, width]) => ({ key, header, width }));
@@ -185,13 +188,18 @@ async function exportMenu() {
   [...A.products].sort((a, b) => (order[a.category_id] ?? 999) - (order[b.category_id] ?? 999) || a.sort_order - b.sort_order).forEach((p) => {
     const c = A.categories.find((x) => x.id === p.category_id);
     ws.addRow({ ...p, category: c?.name || "", category_ar: c?.name_ar || "", price: Number(p.price),
-      is_active: p.is_active ? "Yes" : "No", show_on_pos: onPos(p) ? "Yes" : "No", show_on_emenu: p.show_on_emenu ? "Yes" : "No" });
+      is_active: p.is_active ? "Yes" : "No", show_on_pos: onPos(p) ? "Yes" : "No", show_on_emenu: p.show_on_emenu ? "Yes" : "No",
+      addons: links.filter((l) => l.product_id === p.id).map((l) => A.addons.find((a) => a.id === l.addon_id)?.name).filter(Boolean).join(", ") });
   });
   ws.getColumn("price").numFmt = "0.00";
   const col = (k) => ws.getColumn(k).number;
   for (let r = 2; r <= A.products.length + 300; r++) FLAGS.forEach((k) => {
     ws.getCell(r, col(k)).dataValidation = { type: "list", allowBlank: true, formulae: ['"Yes,No"'] };
   });
+  const extra = wb.addWorksheet("Add-ons", { views: [{ state: "frozen", ySplit: 1 }] });
+  extra.columns = [["name", "Name", 28], ["name_ar", "Name (Arabic)", 28], ["price", "Price", 10]].map(([key, header, width]) => ({ key, header, width }));
+  extra.getRow(1).font = { bold: true };
+  A.addons.forEach((a) => extra.addRow({ name: a.name, name_ar: a.name_ar, price: Number(a.price) }));
   const help = wb.addWorksheet("How to use");
   help.getColumn(1).width = 100;
   [["How to use this file"], ["Edit the Menu sheet, save, then press Import Excel on the Menu page. You see every change before anything is saved."],
@@ -199,6 +207,7 @@ async function exportMenu() {
     ["Existing product: change its row. Keep the ID, so you can rename it safely."],
     ["Empty cells are left as they are. Deleting a row does not delete the product: write No under On sale instead."],
     ["A category that doesn't exist yet is created for you."],
+    ["Add-ons: list them in the Add-ons sheet with their price, then write their names in the Add-ons column of a product, with commas between them."],
     ["Cashier menu / E-menu: Yes or No decides where the product appears."],
     ["Example row: Category = Drinks, Name = Iced latte, Name (Arabic) = ايس لاتيه, Price = 14"]].forEach((r) => help.addRow(r));
   help.getRow(1).font = { bold: true, size: 14 };
@@ -235,7 +244,7 @@ async function readMenuFile(file) {
   try { await wb.xlsx.load(await file.arrayBuffer()); } catch { throw new Error("This file can't be read. Open it in Excel and save it again as .xlsx."); }
 
   let ws, head = 0, cols;
-  for (const s of wb.worksheets) {
+  for (const s of wb.worksheets.filter((x) => flat(x.name) !== "add-ons")) {
     for (let r = 1; r <= Math.min(10, s.rowCount) && !head; r++) {
       const c = {};
       s.getRow(r).eachCell((cell, n) => { const k = XL_KEYS[flat(cellText(cell))]; if (k && !c[k]) c[k] = n; });
@@ -246,7 +255,24 @@ async function readMenuFile(file) {
   if (!head) throw new Error("No “Name” and “Price” columns found. Press Export Excel to get a file with the right columns.");
   if (ws.rowCount > 5000) throw new Error("Import up to 5,000 rows at a time.");
 
-  const out = { add: [], change: [], same: 0, errors: [], cats: new Map() };
+  const out = { add: [], change: [], same: 0, errors: [], cats: new Map(), addons: [], addonPrice: [] };
+  // the Add-ons sheet: new ones to create, and prices that changed
+  const addonByName = (n, list) => list.find((a) => flat(a.name) === flat(n) || (a.name_ar && flat(a.name_ar) === flat(n)));
+  const ax = wb.worksheets.find((x) => flat(x.name) === "add-ons");
+  if (ax) {
+    const c = {};
+    ax.getRow(1).eachCell((cell, n) => { const k = XL_KEYS[flat(cellText(cell))]; if (k && !c[k]) c[k] = n; });
+    for (let r = 2; c.name && r <= Math.min(ax.rowCount, 1000); r++) {
+      const get = (k) => (c[k] ? cellText(ax.getRow(r).getCell(c[k])) : "");
+      const name = get("name"), price = get("price") ? toNumber(get("price")) : 0;
+      if (!name) continue;
+      if (price === null || price > 99999999) { out.errors.push(`Add-ons row ${r} (${name}): the price is not a valid number`); continue; }
+      const old = addonByName(name, A.addons);
+      if (!old) { if (!addonByName(name, out.addons)) out.addons.push({ name, name_ar: get("name_ar") || null, price }); }
+      else if (get("price") && Number(old.price) !== price) out.addonPrice.push({ id: old.id, name: old.name, old: Number(old.price), price });
+    }
+  }
+  const links = cols.addons ? await fetchLinks() : [];
   const seen = new Set();
   const byName = (n, k) => A.products.filter((p) => flat(p[k]) === flat(n));
   for (let r = head + 1; r <= ws.rowCount; r++) {
@@ -298,10 +324,19 @@ async function readMenuFile(file) {
         row.newCat = flat(catName);
       }
     }
-    if (!p) { row.name ||= row.name_ar; out.add.push(row); continue; }
+    let extras = [];
+    if (v.addons) {
+      const names = v.addons.split(/[,،\n]/).map((x) => x.trim()).filter(Boolean);
+      const unknown = names.filter((n) => !addonByName(n, A.addons) && !addonByName(n, out.addons));
+      if (unknown.length) { bad(`add-on not found: ${unknown.join(", ")}. Add it to the Add-ons sheet`); continue; }
+      // only adds: removing an add-on from a product is done on the Menu page
+      extras = [...new Set(names.map((n) => (addonByName(n, A.addons) || addonByName(n, out.addons)).name))]
+        .filter((n) => !p || !links.some((l) => l.product_id === p.id && l.addon_id === addonByName(n, A.addons)?.id));
+    }
+    if (!p) { row.name ||= row.name_ar; out.add.push({ ...row, extras }); continue; }
     const diff = Object.fromEntries(Object.entries(row).filter(([k, x]) =>
       k === "newCat" || (["price", "calories", "sort_order"].includes(k) ? p[k] == null || Number(p[k]) !== x : k === "show_on_pos" ? onPos(p) !== x : (p[k] ?? "") !== x)));
-    if (Object.keys(diff).length) out.change.push({ p, diff }); else out.same++;
+    if (Object.keys(diff).length || extras.length) out.change.push({ p, diff, extras }); else out.same++;
   }
   return out;
 }
@@ -309,23 +344,24 @@ async function readMenuFile(file) {
 async function importMenu(file) {
   await loadLookups();
   const plan = await readMenuFile(file);
-  const total = plan.add.length + plan.change.length;
+  const total = plan.add.length + plan.change.length, any = total + plan.addons.length + plan.addonPrice.length;
   const label = Object.fromEntries(XL.map(([k, t]) => [k, t]));
   const show = (k, v) => (typeof v === "boolean" ? (v ? "Yes" : "No") : k === "price" ? money(v) : v ?? "empty");
   const catName = (row) => (row.newCat ? plan.cats.get(row.newCat).name + " (new)" : A.categories.find((c) => c.id === row.category_id)?.name || "—");
-  const changeText = ({ p, diff }) => Object.entries(diff).map(([k, v]) =>
+  const changeText = ({ p, diff, extras }) => [...Object.entries(diff).map(([k, v]) =>
     k === "newCat" || k === "category_id" ? `Category: ${A.categories.find((c) => c.id === p.category_id)?.name || "—"} → ${catName(diff)}`
-      : k === "image_url" || k === "description" ? `${label[k]} changed` : `${label[k]}: ${show(k, k === "show_on_pos" ? onPos(p) : p[k])} → ${show(k, v)}`).join("; ");
+      : k === "image_url" || k === "description" ? `${label[k]} changed` : `${label[k]}: ${show(k, k === "show_on_pos" ? onPos(p) : p[k])} → ${show(k, v)}`), ...(extras.length ? [`Add-ons: + ${extras.join(", ")}`] : [])].join("; ");
   openModal({
-    title: "Check before importing", wide: true, hideSave: !total,
-    saveLabel: `Import ${total} product${total === 1 ? "" : "s"}`,
-    html: `<p><b>${plan.add.length}</b> new · <b>${plan.change.length}</b> changed · ${plan.same} already the same${plan.cats.size ? ` · <b>${plan.cats.size}</b> new categor${plan.cats.size === 1 ? "y" : "ies"}` : ""}</p>
+    title: "Check before importing", wide: true, hideSave: !any,
+    saveLabel: total ? `Import ${total} product${total === 1 ? "" : "s"}` : "Import add-ons",
+    html: `<p><b>${plan.add.length}</b> new · <b>${plan.change.length}</b> changed · ${plan.same} already the same${plan.cats.size ? ` · <b>${plan.cats.size}</b> new categor${plan.cats.size === 1 ? "y" : "ies"}` : ""}${plan.addons.length ? ` · <b>${plan.addons.length}</b> new add-ons` : ""}</p>
+      ${plan.addonPrice.length ? `<p>Add-on prices: ${plan.addonPrice.map((a) => `${esc(a.name)} ${money(a.old)} → ${money(a.price)}`).join(", ")}</p>` : ""}
       ${plan.errors.length ? `<div class="imp-err"><b>${plan.errors.length} row${plan.errors.length === 1 ? "" : "s"} with a problem won't be imported:</b>${plan.errors.map((e) => `<div>${esc(e)}</div>`).join("")}</div>` : ""}
       ${total ? table([
         { label: "", html: (r) => (r.p ? pill("Change", "warn") : pill("New", "ok")) },
         { label: "Product", get: (r) => (r.p ? r.p.name : r.name) },
         { label: "Details", get: (r) => (r.p ? changeText(r) : `${catName(r)} · ${money(r.price)}`) },
-      ], [...plan.add, ...plan.change]) : `<p class="muted">Nothing to import.</p>`}`,
+      ], [...plan.add, ...plan.change]) : any ? "" : `<p class="muted">Nothing to import.</p>`}`,
     onSave: async () => {
       let done = 0;
       try {
@@ -336,19 +372,27 @@ async function importMenu(file) {
           const made = await q(db.from("categories").insert(rows).select("*"));
           A.categories.push(...made);
         }
-        const ready = ({ newCat, ...row }) => (newCat
+        if (plan.addons.length) A.addons.push(...await q(db.from("addon_options").insert(plan.addons.map((a) => ({ business_id: A.biz.id, ...a }))).select("*")));
+        for (const a of plan.addonPrice) await q(db.from("addon_options").update({ price: a.price }).eq("id", a.id));
+        const linkRows = (id, names) => names.map((n) => ({ business_id: A.biz.id, product_id: id, addon_id: addonId(n) }));
+        const addonId = (n) => A.addons.find((x) => flat(x.name) === flat(n)).id;
+        const ready = ({ newCat, extras, ...row }) => (newCat
           ? { ...row, category_id: A.categories.find((c) => flat(c.name) === newCat).id } : row);
         const next = Math.max(0, ...A.products.map((p) => p.sort_order));
         if (plan.add.length) {
           // the same columns on every row, as the database expects for one insert
           const rows = plan.add.map((r, i) => ({ name_ar: null, category_id: null, description: null, calories: null, image_url: null,
             is_active: true, show_on_pos: true, show_on_emenu: true, sort_order: next + i + 1, ...ready(r), business_id: A.biz.id }));
-          await q(db.from("products").insert(rows));
+          const made = await q(db.from("products").insert(rows).select("*"));
           done += rows.length;
+          const l = plan.add.flatMap((r) => (r.extras.length ? linkRows(made.find((m) => m.name === r.name).id, r.extras) : []));
+          if (l.length) await q(db.from("product_addons").insert(l));
         }
         for (let i = 0; i < plan.change.length; i += 10) {
           const part = plan.change.slice(i, i + 10);
-          await Promise.all(part.map(({ p, diff }) => q(db.from("products").update(ready(diff)).eq("id", p.id))));
+          await Promise.all(part.filter((x) => Object.keys(x.diff).length).map(({ p, diff }) => q(db.from("products").update(ready(diff)).eq("id", p.id))));
+          const l = part.flatMap(({ p, extras }) => linkRows(p.id, extras));
+          if (l.length) await q(db.from("product_addons").insert(l));
           done += part.length;
         }
       } catch (e) {

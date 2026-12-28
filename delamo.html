@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ديلامو · اطلب الآن</title>
+<meta name="description" content="ديلامو كافيه وديلامو فاست فود، المدينة المنورة. اختر المحل، شاهد المنيو واطلب." />
+<link rel="icon" href="https://delamocafe.com/images/logo.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: #fff9ee; color: #2b1a10; font: 17px/1.55 "IBM Plex Sans Arabic", system-ui, sans-serif; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 18px 20px; max-width: 1100px; width: 100%; margin: 0 auto; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0; } header p { margin: 2px 0 0; color: #6d5a4c; font-size: 15px; }
+  #lang { font: inherit; font-size: 15px; font-weight: 600; min-height: 44px; padding: 0 14px; border: 1px solid #d9ccb8; border-radius: 10px; background: #fff; color: inherit; cursor: pointer; }
+  main { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  a.shop { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 12px; padding: 40px 24px; min-height: 340px; color: #fff; text-decoration: none; transition: filter .2s; }
+  .cafe { background: #2f4a2c; } .cafe h2 { color: #e6cd86; } .cafe .go { background: #e6cd86; color: #22361f; }
+  .food { background: #b8460e; } .food .go { background: #fff4e0; color: #8d2f06; }
+  .shop img { width: 132px; height: 132px; border-radius: 50%; object-fit: cover; }
+  .shop h2 { font-size: 30px; line-height: 1.2; margin: 4px 0 0; } .shop p { margin: 0; }
+  .state { font-weight: 600; } .state::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #9be39b; margin-inline-end: 8px; }
+  .go { font-weight: 700; font-size: 18px; min-height: 52px; display: inline-flex; align-items: center; padding: 0 30px; border-radius: 26px; margin-top: 6px; }
+  .shop.closed { background: #6b6966; } .shop.closed h2 { color: #fff; } .shop.closed img { filter: grayscale(1); opacity: .8; }
+  .shop.closed .state::before { background: #d5d2ce; } .shop.closed .go { background: transparent; color: #fff; border: 2px solid #fff; }
+  .shop.soon { cursor: default; } .shop.soon .go { display: none; }
+  a.shop:not(.soon):hover { filter: brightness(1.08); } :focus-visible { outline: 4px solid #f0a37f; outline-offset: -6px; }
+  footer { text-align: center; padding: 14px; font-size: 14px; color: #6d5a4c; }
+</style>
+</head>
+<body>
+<header><div><h1 id="title"></h1><p id="sub"></p></div><button id="lang"></button></header>
+<main id="shops"></main>
+<footer id="foot"></footer>
+
+<script src="config.js"></script>
+<script>
+// ===== Paste each shop's branch ID between the quotes (Management → Branches: the part after ?b=) =====
+const CAFE_ID = "";
+const FASTFOOD_ID = "";
+// A shop with no ID yet shows as "Opening soon".
+
+const SHOPS = [
+  { id: CAFE_ID, css: "cafe", logo: "https://delamocafe.com/images/logo.png",
+    ar: ["ديلامو كافيه", "قهوة مختصة، مشروبات وحلويات", "24 ساعة · استراحة الجمعة 12:00 إلى 1:15 م"],
+    en: ["Delamo Café", "Specialty coffee, drinks and desserts", "Open 24 hours · Friday break 12:00 to 1:15 PM"] },
+  { id: FASTFOOD_ID, css: "food", logo: "https://fastfood.delamocafe.com/images/delamo-logo.png",
+    ar: ["ديلامو فاست فود", "برجر، تاكوس فرنسي وساندويتشات", "يومياً من 4:30 م إلى 3:00 ص"],
+    en: ["Delamo Fast Food", "Burgers, French tacos and sandwiches", "Daily, 4:30 PM to 3:00 AM"] },
+];
+const T = {
+  ar: { title: "من وين تطلب اليوم؟", sub: "اختر المحل، اطلب وادفع، واستلم من الفرع", open: "مفتوح الآن", closed: "مغلق الآن", soon: "الطلب الإلكتروني قريباً", wait: "لحظة…", net: "تعذر التحقق الآن", order: "اطلب الآن", browse: "تصفح المنيو", foot: "المدينة المنورة", other: "English" },
+  en: { title: "Where are you ordering from?", sub: "Choose a shop, order and pay, then pick up", open: "Open now", closed: "Closed now", soon: "Online ordering soon", wait: "One moment…", net: "Can't check right now", order: "Order now", browse: "See the menu", foot: "Madinah, Saudi Arabia", other: "العربية" },
+};
+const { SUPABASE_URL, SUPABASE_ANON_KEY } = window.POS_CONFIG;
+const get = () => { try { return JSON.parse(localStorage.getItem("em_lang")); } catch { return null; } };
+let lang = get() === "en" ? "en" : "ar";
+const state = SHOPS.map((s) => (s.id ? "wait" : "soon"));
+
+function draw() {
+  const t = T[lang];
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  for (const [id, k] of [["title", "title"], ["sub", "sub"], ["foot", "foot"], ["lang", "other"]]) document.getElementById(id).textContent = t[k];
+  document.getElementById("shops").innerHTML = SHOPS.map((s, i) => {
+    const st = state[i], [name, what, hours] = s[lang], grey = st === "closed" || st === "soon";
+    return `<a class="shop ${s.css} ${grey ? "closed" : ""} ${st === "soon" ? "soon" : ""}" ${st === "soon" ? "" : `href="menu.html?b=${encodeURIComponent(s.id)}&from=delamo"`}>
+      <img src="${s.logo}" alt="" /><h2>${name}</h2><p>${what}</p><p class="state">${t[st]}</p><p>${hours}</p>
+      <span class="go">${st === "open" ? t.order : t.browse}</span></a>`;
+  }).join("");
+}
+// open = the shop is taking online orders right now
+async function check() {
+  await Promise.all(SHOPS.map(async (s, i) => {
+    if (!s.id) return;
+    try {
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/emenu_menu`, { method: "POST",
+        headers: { apikey: SUPABASE_ANON_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ p_branch_id: s.id }) });
+      if (!r.ok) throw 0;
+      state[i] = (await r.json()).open ? "open" : "closed";
+    } catch { state[i] = "net"; }
+  }));
+  draw();
+}
+document.getElementById("lang").onclick = () => { lang = lang === "ar" ? "en" : "ar"; try { localStorage.setItem("em_lang", JSON.stringify(lang)); } catch {} draw(); };
+draw();
+check();
+setInterval(() => document.hidden || check(), 60000);
+</script>
+</body>
+</html>

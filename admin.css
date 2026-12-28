@@ -5,6 +5,10 @@
 .side-biz { font-weight: 600; margin-bottom: 14px; }
 .side nav { display: flex; flex-direction: column; gap: 2px; }
 .side nav a { padding: 10px 12px; border-radius: 10px; cursor: pointer; color: var(--ink); text-decoration: none; font-weight: 500; }
+.side nav a { display: flex; align-items: center; gap: 11px; }
+.side nav a.hidden { display: none; }
+.side nav svg { width: 21px; height: 21px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.side nav .badge { margin-inline-start: auto; }
 .side nav a:hover { background: var(--bg); }
 .side nav a.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .side-foot { margin-top: auto; display: flex; flex-direction: column; gap: 6px; padding-top: 16px; }

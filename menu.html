@@ -27,6 +27,9 @@
   .item img { width:76px; height:76px; object-fit:cover; border-radius:10px; flex:none; }
   .item .t { flex:1; min-width:0; } .item b { display:block; } .item .price { font-weight:700; color:var(--accent); }
   .item .plus { flex:none; width:36px; height:36px; border-radius:10px; background:var(--soft); color:var(--accent); display:grid; place-items:center; font-size:22px; font-weight:700; }
+  .item.sold > *:not(.gone) { opacity:.4; filter:grayscale(1); } .gone { background:#1c1b19; color:#fff; border-radius:8px; padding:4px 10px; font-size:13px; font-weight:700; align-self:center; }
+  .v-grid .gone, .v-large .gone { position:absolute; top:10px; inset-inline-start:10px; }
+  .home { display:inline-block; min-height:32px; line-height:32px; color:var(--accent); text-decoration:none; font-weight:600; font-size:14px; }
   .views { display:flex; gap:6px; margin:2px 0 12px; }
   .views button { border:1px solid var(--line); background:var(--panel); border-radius:10px; min-height:44px; padding:0 14px; font-size:14px; font-weight:600; }
   .views button.on { background:var(--soft); border-color:var(--accent); color:var(--accent); }
@@ -64,7 +67,7 @@
 </head>
 <body>
 <div id="test" class="test hidden"></div>
-<header><div class="wrap"><div><h1 id="biz">…</h1><div class="muted" id="branch"></div></div><button class="lang" id="lang"></button></div></header>
+<header><div class="wrap"><div><a class="home hidden" id="home" href="delamo.html"></a><h1 id="biz">…</h1><div class="muted" id="branch"></div></div><button class="lang" id="lang"></button></div></header>
 
 <main id="v-menu" class="hidden">
   <nav><div class="wrap" id="cats"></div></nav>
@@ -94,7 +97,7 @@ const store = {
 };
 
 const T = {
-  ar: { list: "قائمة", grid: "شبكة", large: "صور كبيرة", other_cat: "أخرى", all: "الكل", closed: "لا نستقبل الطلبات الإلكترونية الآن. يمكنك تصفح المنيو.", add: "أضف للطلب", extras: "الإضافات", free: "مجاناً",
+  ar: { gone: "نفد", goneask: "نفد من طلبك: ", goneask2: ". احذفه للمتابعة.", shops: "› كل فروع ديلامو", list: "قائمة", grid: "شبكة", large: "صور كبيرة", other_cat: "أخرى", all: "الكل", closed: "لا نستقبل الطلبات الإلكترونية الآن. يمكنك تصفح المنيو.", add: "أضف للطلب", extras: "الإضافات", free: "مجاناً",
     note: "ملاحظة (اختياري)", cart: "طلبك", view: "عرض الطلب", name: "الاسم", phone: "رقم الجوال", pay: "متابعة للدفع", total: "الإجمالي",
     vat: "ضريبة القيمة المضافة", vatin: "شامل الضريبة", pickup: "الاستلام من الفرع", payt: "الدفع", back: "رجوع", confirming: "نتأكد من الدفع…",
     paid: "تم الدفع", yourno: "رقم طلبك", s1: "استلمنا طلبك", s2: "قيد التحضير", s3: "جاهز للاستلام", done: "تم تسليم الطلب. بالعافية!",
@@ -103,7 +106,7 @@ const T = {
     help: "وصلت عملية الدفع لكنها لم ترتبط بالطلب", help2: "لا تدفع مرة أخرى. اعرض هذا الرقم على الكاشير:", again: "طلب جديد",
     bad: "هذا المنيو غير متاح", badlink: "افتح المنيو من رابط المحل.", net: "تعذر الاتصال. تأكد من الإنترنت وحاول مرة أخرى.", void: "تم إلغاء الطلب. تواصل مع المحل.",
     test: "وضع تجريبي: لن يتم خصم أي مبلغ", empty: "لا توجد أصناف", close: "إغلاق", nopay: "تعذر تحميل نموذج الدفع. حدّث الصفحة.", kcal: "سعرة", other: "English", cur: "ر.س" },
-  en: { list: "List", grid: "Grid", large: "Large pictures", other_cat: "Other", all: "All", closed: "We're not taking online orders right now. You can still browse the menu.", add: "Add to order", extras: "Add-ons", free: "Free",
+  en: { gone: "Sold out", goneask: "Sold out: ", goneask2: ". Remove it to continue.", shops: "‹ All Delamo shops", list: "List", grid: "Grid", large: "Large pictures", other_cat: "Other", all: "All", closed: "We're not taking online orders right now. You can still browse the menu.", add: "Add to order", extras: "Add-ons", free: "Free",
     note: "Note (optional)", cart: "Your order", view: "View order", name: "Name", phone: "Mobile number", pay: "Continue to payment", total: "Total",
     vat: "VAT", vatin: "VAT included", pickup: "Pick up at the branch", payt: "Payment", back: "Back", confirming: "Confirming your payment…",
     paid: "Paid", yourno: "Your order number", s1: "Order received", s2: "Being prepared", s3: "Ready to pick up", done: "Order picked up. Enjoy!",
@@ -142,11 +145,26 @@ async function rpc(fn, args) {
   return data;
 }
 
+// ---------- sold out ----------
+// Asked again every 20 seconds, before checkout, and when the customer presses Pay.
+let gone = new Set();
+async function loadGone() { gone = new Set(await rpc("emenu_sold_out", { p_branch_id: branchId })); return gone; }
+const goneInCart = () => [...new Set(cart.filter((l) => gone.has(l.p.id)).map((l) => nm(l.p)))];
+const goneText = () => t("goneask") + goneInCart().join("، ") + t("goneask2");
+setInterval(async () => {
+  if (!M || document.hidden) return;
+  const old = [...gone].sort().join();
+  try { await loadGone(); } catch { return; }
+  if (old !== [...gone].sort().join() && redraw === drawMenu) drawMenu();
+}, 20000);
+
 // ---------- language ----------
 function applyLang() {
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
   $("lang").textContent = t("other");
+  $("home").textContent = t("shops");
+  $("home").classList.toggle("hidden", params.get("from") !== "delamo");
   $("test").textContent = t("test");
   $("test").classList.toggle("hidden", !MOYASAR_KEY.startsWith("pk_test_"));
   if (M) { $("biz").textContent = nm(M.business); $("branch").textContent = nm(M.branch); document.title = nm(M.business); }
@@ -173,17 +191,17 @@ function drawMenu() {
   const look = ["list", "grid", "large"].includes(store.get("em_view")) ? store.get("em_view") : "list";
   $("views").innerHTML = ["list", "grid", "large"].map((v) => `<button data-v="${v}" class="${v === look ? "on" : ""}">${t(v)}</button>`).join("");
   $("views").querySelectorAll("button").forEach((b) => (b.onclick = () => { store.set("em_view", b.dataset.v); drawMenu(); }));
-  const card = (p) => `<button class="item" data-p="${esc(p.id)}">
+  const card = (p) => `<button class="item ${gone.has(p.id) ? "sold" : ""}" data-p="${esc(p.id)}">
       ${pictureHtml(/^https:\/\//i.test(p.image_url || "") || isIcon(p.image_url) ? p : { ...p, image_url: null }, "ph")}
       <span class="t"><b>${esc(nm(p))}</b>${p.description ? `<span class="muted desc">${esc(p.description)}<br></span>` : ""}
       <span class="price">${money(p.price)}</span>${p.calories != null ? ` <span class="muted">· ${esc(p.calories)} ${t("kcal")}</span>` : ""}</span>
-      ${M.open ? `<span class="plus" aria-hidden="true">+</span>` : ""}</button>`;
+      ${gone.has(p.id) ? `<span class="gone">${t("gone")}</span>` : M.open ? `<span class="plus" aria-hidden="true">+</span>` : ""}</button>`;
   const rest = list.filter((p) => !used.some((c) => c.id === p.category_id));
   const groups = cat === "all" && used.length ? [...used.map((c) => [nm(c), list.filter((p) => p.category_id === c.id)]), [t("other_cat"), rest]] : [["", list]];
   $("items").className = "v-" + look;
   $("items").innerHTML = groups.filter(([, g]) => g.length).map(([h, g]) =>
     (h ? `<h2 class="cat-h">${esc(h)}</h2>` : "") + g.map(card).join("")).join("") || `<p class="muted">${t("empty")}</p>`;
-  $("items").querySelectorAll(".item").forEach((b) => (b.onclick = () => M.open && itemSheet(M.products.find((p) => p.id === b.dataset.p))));
+  $("items").querySelectorAll(".item").forEach((b) => (b.onclick = () => M.open && !gone.has(b.dataset.p) && itemSheet(M.products.find((p) => p.id === b.dataset.p))));
   drawBar();
 }
 const unit = (l) => Number(l.p.price) + l.addons.reduce((s, a) => s + Number(a.price), 0);
@@ -240,7 +258,7 @@ function cartSheet(error = "") {
   if (!cart.length) { closeSheet(); return drawMenu(); }
   const c = { ...(store.get("em_customer") || {}), ...(window.typed || {}) }, s = totals();
   openSheet(`${head(t("cart"))}
-    ${cart.map((l, i) => `<div class="cline"><div><b>${esc(nm(l.p))}</b>
+    ${cart.map((l, i) => `<div class="cline"><div><b>${esc(nm(l.p))}</b>${gone.has(l.p.id) ? ` <span class="gone">${t("gone")}</span>` : ""}
       ${l.addons.length ? `<div class="muted">+ ${l.addons.map((a) => esc(nm(a))).join("، ")}</div>` : ""}${l.note ? `<div class="muted">“${esc(l.note)}”</div>` : ""}
       <div class="price">${money(unit(l) * l.qty)}</div></div>
       <span class="qty"><button data-i="${i}" data-d="-1" aria-label="-1">−</button>${l.qty}<button data-i="${i}" data-d="1" aria-label="+1">+</button></span></div>`).join("")}
@@ -271,6 +289,8 @@ function cartSheet(error = "") {
     if (typeof Moyasar === "undefined") return ($("c-err").textContent = t("nopay"));
     btn.disabled = true; $("c-err").textContent = "";
     try {
+      await loadGone().catch(() => {});
+      if (goneInCart().length) return cartSheet(goneText());
       const order = await rpc("emenu_checkout", { p_branch_id: branchId, p_name: c.name, p_phone: c.phone, p_note: c.note || null,
         p_lines: cart.map((l) => ({ product_id: l.p.id, qty: l.qty, addon_ids: l.addons.map((a) => a.id), note: l.note || null })) });
       store.set("em_customer", { name: c.name, phone: c.phone });
@@ -297,6 +317,13 @@ function paySheet(order) {
     supported_networks: ["mada", "visa", "mastercard"],
     metadata: { order_id: order.order_id },
     language: lang,
+    // last check, at the moment the customer presses Pay: false stops the payment
+    on_initiating: async function () {
+      try { await loadGone(); } catch { return true; } // checkout already checked a moment ago
+      if (!goneInCart().length) return true;
+      setTimeout(() => cartSheet(goneText()), 0);
+      return false;
+    },
     fixed_width: false,
   });
 }
@@ -354,7 +381,7 @@ async function showOrder(orderId) {
   applyLang();
   const paymentId = params.get("id"), orderId = params.get("o");
   if (paymentId && !branchId) branchId = store.get("em_branch");
-  const loadMenu = async () => { M = await rpc("emenu_menu", { p_branch_id: branchId }); applyLang(); loadCart(); };
+  const loadMenu = async () => { [M] = await Promise.all([rpc("emenu_menu", { p_branch_id: branchId }), loadGone().catch(() => {})]); applyLang(); loadCart(); };
   if (paymentId || orderId) {
     if (branchId) loadMenu().then(() => redraw()).catch(() => {}); // only for the shop name
     return paymentId ? confirmPayment(paymentId) : showOrder(orderId);

@@ -34,7 +34,7 @@
         <button class="btn primary block" type="submit" id="auth-submit">Sign in</button>
       </form>
       <p class="muted small">
-        <a href="#" id="auth-toggle">New business? Create an account</a>
+        <a href="#" id="auth-toggle">First time here? Create an account</a>
       </p>
       <button type="button" class="btn ghost small js-theme">🌙 Dark</button>
       <button type="button" class="btn ghost small hidden js-install">⬇ Install app</button>
@@ -42,10 +42,26 @@
     </div>
   </section>
 
+  <!-- ============ SIGNED IN, BUT NO SHOP YET ============ -->
+  <section id="view-nolink" class="view center hidden">
+    <div class="card narrow">
+      <div class="brand">Aqiq <span>POS</span></div>
+      <h1>No shop is linked to this account</h1>
+      <p>You are signed in as <b class="js-email" style="overflow-wrap:anywhere"></b></p>
+      <p><b>I work in a shop</b><br /><span class="muted small">Ask your manager to add exactly this email in Management → Staff, then press Check again.</span></p>
+      <p class="muted small" dir="rtl">إذا كنت موظفاً: اطلب من المدير إضافة هذا البريد نفسه في صفحة الموظفين، ثم اضغط Check again.</p>
+      <button type="button" class="btn primary block" id="nolink-check">Check again · تحقق مرة أخرى</button>
+      <p class="error" id="nolink-error" role="alert"></p>
+      <p class="small"><a href="#" id="nolink-new">I own a business and want to set it up</a></p>
+      <p class="small"><a href="#" class="js-logout">Sign out and use another email</a></p>
+    </div>
+  </section>
+
   <!-- ============ CREATE BUSINESS ============ -->
   <section id="view-setup" class="view center hidden">
     <div class="card">
       <h1>Set up your business</h1>
+      <p class="muted small">For business owners only. Signed in as <b class="js-email"></b>. <a href="#" id="setup-back">I'm staff, go back</a></p>
       <form id="setup-form" class="grid-2">
         <label>Business name <input id="s-name" required placeholder="Delamo Fast Food" /></label>
         <label>Name in Arabic <input id="s-name-ar" dir="rtl" placeholder="ديلامو فاست فود" /></label>
@@ -68,8 +84,8 @@
           </select>
         </label>
         <label>Your name <input id="s-owner" /></label>
-        <label class="check span-2"><input type="checkbox" id="s-sample" checked /> Load a sample menu to try the cashier (you can delete it later)</label>
-        <button class="btn primary span-2" type="submit">Create business</button>
+        <label class="check span-2"><input type="checkbox" id="s-sample" /> Load a sample menu to try the cashier (you can delete it later)</label>
+        <button class="btn primary span-2" type="submit" id="setup-submit">Create business</button>
       </form>
       <p class="error" id="setup-error"></p>
     </div>

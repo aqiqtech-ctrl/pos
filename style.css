@@ -265,3 +265,46 @@ a.btn { text-decoration: none; display: inline-block; }
 .sold-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--accent-soft); border: 2px solid var(--accent); border-radius: 12px; padding: 8px 12px; font-size: 14px; }
 .products.marking .product { border-style: dashed; border-color: var(--accent); }
 .topactions .btn.on { background: var(--accent-soft); color: var(--accent); }
+
+/* ---------- cashier steps on a phone or handheld (flow.js): menu -> review -> payment ---------- */
+.in-cart { position: absolute; top: 8px; inset-inline-end: 8px; min-width: 28px; height: 28px; padding: 0 7px; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); font-size: 15px; font-weight: 700; border-radius: 999px; }
+.next-bar, .review-head, .view-switch .narrow { display: none; }
+@media (max-width: 860px) {
+  .topbar { padding: 6px 12px; gap: 4px 12px; }
+  .topbar .brand { font-size: 15px; }
+  .topactions, .cats { scrollbar-width: none; }
+  .topactions::-webkit-scrollbar, .cats::-webkit-scrollbar { display: none; }
+  .topactions .btn { padding: 7px 11px; font-size: 14px; }
+
+  /* one step fills the screen */
+  .pos { display: block; position: relative; overflow: hidden; }
+  .menu-side { height: 100%; padding: 8px 0 0; }
+  .menu-side > *:not(.next-bar) { margin-inline: 10px; }
+  .cart-side { display: none; height: 100%; max-height: none; border-top: none; overflow-y: auto; padding-bottom: 0; }
+  .reviewing .menu-side { display: none; }
+  .reviewing .cart-side { display: flex; }
+
+  .cats { padding-bottom: 6px; flex: none; }
+  .cats button { padding: 8px 14px; }
+  .search { flex-wrap: nowrap; gap: 6px; padding: 0 0 8px; }
+  .search > input { min-width: 0; padding: 8px 10px; }
+  .view-switch { flex-wrap: nowrap; flex: none; }
+  .view-switch button { min-width: 38px; padding: 0 8px; }
+  .view-switch .wide { display: none; }
+  .view-switch .narrow { display: inline; }
+
+  .next-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none; padding: 8px 12px; background: var(--panel); border-top: 1px solid var(--line); box-shadow: 0 -4px 14px rgba(0,0,0,.08); }
+  .next-bar div { display: flex; flex-direction: column; min-width: 0; }
+  .next-bar b { font-size: 20px; white-space: nowrap; }
+  .next-bar .btn { flex: none; }
+
+  .review-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: none; }
+  .review-head .btn { flex: none; }
+  .review-head b { text-align: end; }
+  .cart { flex: 1 0 auto; overflow: visible; }
+  .edit-box { max-height: none; }
+  .line .qty button, .line .qty .qbox input { height: 38px; }
+  .line .qty button { width: 38px; }
+  .totals { flex: none; }
+  .cart-actions { flex: none; position: sticky; bottom: 0; margin: 0 -12px; padding: 8px 12px 10px; background: var(--panel); border-top: 1px solid var(--line); }
+}

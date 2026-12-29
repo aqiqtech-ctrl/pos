@@ -295,13 +295,13 @@ function renderCats() {
 $("search").oninput = (e) => { S.search = e.target.value.trim().toLowerCase(); renderProducts(); };
 
 // how the menu looks: remembered on this device
-const MENU_VIEWS = { list: "☰ List", grid: "▦ Grid", large: "▣ Large" };
+const MENU_VIEWS = { list: ["☰", "List"], grid: ["▦", "Grid"], large: ["▣", "Large"] };
 S.view = MENU_VIEWS[store.get("pos_view")] ? store.get("pos_view") : "grid";
 S.grouped = store.get("pos_grouped") === "1";
 function renderViewSwitch() {
-  $("view-switch").innerHTML = Object.entries(MENU_VIEWS).map(([k, v]) =>
-    `<button type="button" data-v="${k}" class="${S.view === k ? "on" : ""}">${v}</button>`).join("") +
-    `<button type="button" data-g class="${S.grouped ? "on" : ""}">By category</button>`;
+  $("view-switch").innerHTML = Object.entries(MENU_VIEWS).map(([k, [icon, name]]) =>
+    `<button type="button" data-v="${k}" class="${S.view === k ? "on" : ""}" aria-label="${name}" title="${name}">${icon}<span class="wide"> ${name}</span></button>`).join("") +
+    `<button type="button" data-g class="${S.grouped ? "on" : ""}" aria-label="By category" title="By category"><span class="wide">By category</span><span class="narrow">Groups</span></button>`;
   $("view-switch").querySelectorAll("button").forEach((b) => (b.onclick = () => {
     if (b.dataset.v) { S.view = b.dataset.v; store.set("pos_view", S.view); }
     else { S.grouped = !S.grouped; store.set("pos_grouped", S.grouped ? "1" : "0"); }

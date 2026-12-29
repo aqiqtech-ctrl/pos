@@ -80,12 +80,22 @@ $("mode-seg").querySelectorAll("button").forEach((b) => (b.onclick = () => {
 }));
 renderMode();
 
+// The Store ID is required, except for someone who doesn't know it yet (a new owner, or staff on the
+// first day): email and password are still checked, and the shop is chosen after signing in.
+function askStore(on) {
+  $("store-box").classList.toggle("hidden", !on);
+  $("auth-store").required = on;
+  $("no-store").textContent = on ? "I don't know my Store ID · لا أعرف رقم المتجر" : "Sign in with a Store ID · الدخول برقم المتجر";
+}
+$("no-store").onclick = (e) => { e.preventDefault(); $("auth-error").textContent = ""; askStore(!$("auth-store").required); };
+
 let signUpMode = false;
 $("auth-toggle").onclick = (e) => {
   e.preventDefault();
   signUpMode = !signUpMode;
   $("mode-box").classList.toggle("hidden", signUpMode); // a new account is always the owner
-  $("store-box").classList.toggle("hidden", signUpMode);
+  askStore(!signUpMode);
+  $("no-store-box").classList.toggle("hidden", signUpMode);
   $("auth-title").textContent = signUpMode ? "Create account" : "Sign in";
   $("auth-submit").textContent = signUpMode ? "Create account" : "Sign in";
   $("auth-toggle").textContent = signUpMode ? "Already have an account? Sign in" : "First time here? Create an account";
@@ -97,9 +107,9 @@ let typedShop = null;
 $("auth-store").value = store.get("pos_store_no") || "";
 async function openStore() {
   typedShop = null;
+  if (!$("auth-store").required) return;
   const no = $("auth-store").value.replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\D/g, "");
   store.set("pos_store_no", no);
-  if (!no) return;
   const { data, error } = await db.rpc("my_stores");
   const found = (data || []).find((s) => String(s.store_no) === no);
   if (found) {
@@ -110,7 +120,7 @@ async function openStore() {
   }
   await db.auth.signOut();
   throw new Error(!error ? `This account has no access to store ${no}. Check the number, or ask your manager.`
-    : /could not find the function|schema cache/i.test(errText(error)) ? "Store IDs aren't set up yet. Leave the box empty." : errText(error));
+    : /could not find the function|schema cache/i.test(errText(error)) ? "Store IDs aren't set up yet. Run 11_store_ids.sql in Supabase first." : errText(error));
 }
 
 $("auth-form").onsubmit = async (e) => {

@@ -29,13 +29,16 @@
             <button type="button" data-mode="accountant">Accountant</button>
           </div>
         </div>
-        <label id="store-box">Store ID · رقم المتجر (optional) <input id="auth-store" inputmode="numeric" maxlength="6" placeholder="6 digits" autocomplete="off" /></label>
+        <label id="store-box">Store ID · رقم المتجر <input id="auth-store" inputmode="numeric" maxlength="6" placeholder="6 digits" autocomplete="off" required /></label>
         <label>Email <input type="email" id="auth-email" required autocomplete="username" /></label>
         <label>Password <input type="password" id="auth-password" required minlength="6" autocomplete="current-password" /></label>
         <button class="btn primary block" type="submit" id="auth-submit">Sign in</button>
       </form>
       <p class="muted small">
         <a href="#" id="auth-toggle">First time here? Create an account</a>
+      </p>
+      <p class="muted small" id="no-store-box">
+        <a href="#" id="no-store">I don't know my Store ID · لا أعرف رقم المتجر</a>
       </p>
       <button type="button" class="btn ghost small js-theme">🌙 Dark</button>
       <button type="button" class="btn ghost small hidden js-install">⬇ Install app</button>

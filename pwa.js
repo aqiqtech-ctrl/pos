@@ -37,6 +37,7 @@
     hold();
     const open = [...document.querySelectorAll(".modal:not(.hidden)")].pop();
     if (open) open.click(); // same as tapping outside the window
+    else if (window.posBack?.()) return; // review page -> menu
     else toast("To leave, press End session or Sign out.", "warn");
   });
 })();

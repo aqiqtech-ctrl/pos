@@ -24,6 +24,22 @@ document.addEventListener("click", (e) => {
   if (e.target.closest(".js-theme")) { e.preventDefault(); Theme.toggle(); }
 });
 
+// ---------- one person, several shops ----------
+// Remembers on this device which shop was opened last. The database decides who may open what.
+const Shop = {
+  key: "pos_shop",
+  pick(list) { // list: the shops this person may open here
+    let id = null;
+    try { id = localStorage.getItem(Shop.key); } catch {}
+    return list.find((m) => m.business_id === id) || list[0];
+  },
+  save(id) { try { localStorage.setItem(Shop.key, id); } catch {} },
+  options(list, current) {
+    const safe = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+    return list.map((m) => `<option value="${safe(m.business_id)}" ${m.business_id === current ? "selected" : ""}>${safe(m.business_name)}</option>`).join("");
+  },
+};
+
 // ---------- icons ----------
 // [icon, words that match it (English and Arabic)]. The first match wins, so dishes
 // come before ingredients: "Chicken burger" is a burger. To add an icon, add a line.

@@ -145,8 +145,15 @@ async function boot() {
     document.querySelectorAll(".js-email").forEach((b) => (b.textContent = user.email));
     return show("view-nolink");
   }
-  const active = members.find((m) => m.is_active);
-  if (!active) return show("view-blocked");
+  const mine = members.filter((m) => m.is_active);
+  if (!mine.length) return show("view-blocked");
+  // someone who works in several shops: an open session decides, then the shop they chose last
+  const shops = mine.filter((m) => MODES[mode].roles.includes(m.role));
+  const { data: open } = mode === "cashier"
+    ? await db.from("shifts").select("*").eq("cashier_id", user.id).is("closed_at", null).order("opened_at", { ascending: false })
+    : { data: [] };
+  const session = (open || []).find((s) => shops.some((m) => m.business_id === s.business_id));
+  const active = (session && shops.find((m) => m.business_id === session.business_id)) || Shop.pick(shops) || mine[0];
   S.member = active;
 
   // send the user to the screen they chose, if their role allows it
@@ -172,15 +179,17 @@ async function boot() {
   S.branches = (branches || []).filter((b) => !active.branch_id || b.id === active.branch_id);
 
   // resume an open shift if there is one
-  const { data: open } = await db.from("shifts").select("*")
-    .eq("cashier_id", user.id).is("closed_at", null).limit(1);
-  if (open && open.length) {
-    S.shift = open[0];
+  if (session) {
+    S.shift = session;
     S.branch = S.branches.find((b) => b.id === S.shift.branch_id);
     return startPos();
   }
 
   $("shift-biz").textContent = S.biz.name;
+  $("shift-biz").classList.toggle("hidden", shops.length > 1);
+  $("shift-shop-box").classList.toggle("hidden", shops.length < 2);
+  $("shift-shop").innerHTML = Shop.options(shops, active.business_id);
+  $("shift-shop").onchange = (e) => { Shop.save(e.target.value); location.reload(); };
   $("shift-branch").innerHTML = S.branches.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join("");
   show("view-shift");
 }

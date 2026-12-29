@@ -297,7 +297,7 @@ async function startPos() {
   $("tb-biz").textContent = S.biz.name;
   $("tb-branch").textContent = S.branch?.name || "";
   $("tb-cashier").textContent = (S.member.full_name || S.user.email) + " · session since " +
-    new Date(S.shift.opened_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    new Date(S.shift.opened_at).toLocaleTimeString([], { timeZone: RZ, hour: "2-digit", minute: "2-digit" });
   renderOrderTypes();
   await loadMenu();
   await refreshLowStock(false);
@@ -735,7 +735,7 @@ $("btn-close-shift").onclick = () => {
   openEndSession();
 };
 function openEndSession() {
-  $("mc-info").textContent = `Started ${new Date(S.shift.opened_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })} with ${money(S.shift.opening_cash)} ${S.biz.currency} in the drawer.`;
+  $("mc-info").textContent = `Started ${new Date(S.shift.opened_at).toLocaleString([], { timeZone: RZ, dateStyle: "medium", timeStyle: "short" })} with ${money(S.shift.opening_cash)} ${S.biz.currency} in the drawer.`;
   $("mc-info").classList.remove("hidden");
   $("mc-form").classList.remove("hidden");
   $("mc-result").classList.add("hidden");
@@ -760,7 +760,7 @@ $("mc-form").onsubmit = async (e) => {
   $("mc-form").classList.add("hidden");
   $("mc-result").classList.remove("hidden");
   $("mc-result").innerHTML = !isBoss() ? `
-    <p>Session ended at ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.</p>
+    <p>Session ended at ${new Date().toLocaleTimeString([], { timeZone: RZ, hour: "2-digit", minute: "2-digit" })}.</p>
     <div class="summary-row"><span>Cash you counted</span><b>${money(data.closing_cash)} ${cur}</b></div>
     <div class="modal-actions"><button class="btn primary" id="mc-done">Done</button></div>` : `
     <div class="summary-row"><span>Orders</span><b>${data.orders}</b></div>

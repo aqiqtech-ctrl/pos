@@ -8,7 +8,7 @@
   ];
   let orders = [], ed = null;       // ed = {order, back: {line_id: qty}}
   let reason = null, made = null, method = "cash";
-  const time = (d) => new Date(d).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const time = (d) => new Date(d).toLocaleTimeString([], { timeZone: RZ, hour: "2-digit", minute: "2-digit" });
   const needs09 = (e) => (/could not find the function|schema cache/i.test(errText(e)) ? "Run 09_order_changes.sql in Supabase first." : errText(e));
 
   // ---------- buttons and windows ----------

@@ -85,11 +85,33 @@ $("auth-toggle").onclick = (e) => {
   e.preventDefault();
   signUpMode = !signUpMode;
   $("mode-box").classList.toggle("hidden", signUpMode); // a new account is always the owner
+  $("store-box").classList.toggle("hidden", signUpMode);
   $("auth-title").textContent = signUpMode ? "Create account" : "Sign in";
   $("auth-submit").textContent = signUpMode ? "Create account" : "Sign in";
   $("auth-toggle").textContent = signUpMode ? "Already have an account? Sign in" : "First time here? Create an account";
   $("auth-error").textContent = "";
 };
+
+// Store ID: says which store to open. The database lists only the stores this person may open.
+let typedShop = null;
+$("auth-store").value = store.get("pos_store_no") || "";
+async function openStore() {
+  typedShop = null;
+  const no = $("auth-store").value.replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\D/g, "");
+  store.set("pos_store_no", no);
+  if (!no) return;
+  const { data, error } = await db.rpc("my_stores");
+  const found = (data || []).find((s) => String(s.store_no) === no);
+  if (found) {
+    typedShop = found.business_id;
+    Shop.save(found.business_id);
+    store.set("pos_branch", found.branch_id);
+    return;
+  }
+  await db.auth.signOut();
+  throw new Error(!error ? `This account has no access to store ${no}. Check the number, or ask your manager.`
+    : /could not find the function|schema cache/i.test(errText(error)) ? "Store IDs aren't set up yet. Leave the box empty." : errText(error));
+}
 
 $("auth-form").onsubmit = async (e) => {
   e.preventDefault();
@@ -109,6 +131,7 @@ $("auth-form").onsubmit = async (e) => {
     } else {
       const { error } = await db.auth.signInWithPassword({ email, password });
       if (error) throw error;
+      await openStore();
     }
     await boot();
   } catch (err) {
@@ -153,7 +176,9 @@ async function boot() {
     ? await db.from("shifts").select("*").eq("cashier_id", user.id).is("closed_at", null).order("opened_at", { ascending: false })
     : { data: [] };
   const session = (open || []).find((s) => shops.some((m) => m.business_id === s.business_id));
-  const active = (session && shops.find((m) => m.business_id === session.business_id)) || Shop.pick(shops) || mine[0];
+  const active = (session && shops.find((m) => m.business_id === session.business_id))
+    || (typedShop && mine.find((m) => m.business_id === typedShop)) || Shop.pick(shops) || mine[0];
+  if (session && typedShop && typedShop !== session.business_id) toast(`Your session at ${active.business_name} is still open. End it before you open another store.`, "warn");
   S.member = active;
 
   // send the user to the screen they chose, if their role allows it
@@ -190,7 +215,8 @@ async function boot() {
   $("shift-shop-box").classList.toggle("hidden", shops.length < 2);
   $("shift-shop").innerHTML = Shop.options(shops, active.business_id);
   $("shift-shop").onchange = (e) => { Shop.save(e.target.value); location.reload(); };
-  $("shift-branch").innerHTML = S.branches.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join("");
+  $("shift-branch").innerHTML = S.branches.map((b) =>
+    `<option value="${b.id}" ${b.id === store.get("pos_branch") ? "selected" : ""}>${esc(b.name)}${b.store_no ? ` · ${b.store_no}` : ""}</option>`).join("");
   show("view-shift");
 }
 

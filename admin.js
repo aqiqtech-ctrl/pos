@@ -267,7 +267,8 @@ async function boot() {
     $("side-biz").innerHTML = `<select id="side-shop" aria-label="Shop">${Shop.options(shops, m.business_id)}</select>`;
     $("side-shop").onchange = (e) => { Shop.save(e.target.value); location.reload(); };
   }
-  $("side-user").textContent = `${user.email} · ${m.role}`;
+  const main = A.branches?.find((b) => b.is_main);
+  $("side-user").textContent = `${user.email} · ${m.role}` + (main?.store_no ? ` · Store ${main.store_no}` : "");
   document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("hidden", !canSee(a.dataset.view)));
   $("btn-cashier").classList.toggle("hidden", isAcc());
   const start = location.hash.replace("#", "") || "dashboard";
@@ -379,7 +380,7 @@ VIEWS.dashboard = async () => {
     $("d-body").innerHTML = `
       <div class="kpis">
         <div class="kpi"><div class="l">Sales</div><div class="v">${money(d.total)}</div><div class="s">${cur} incl. VAT</div></div>
-        <div class="kpi"><div class="l">Orders</div><div class="v">${d.orders}</div><div class="s">${d.voided ? d.voided + " voided" : "no voids"}</div></div>
+        <div class="kpi"><div class="l">Orders</div><div class="v">${d.orders}</div><div class="s">${d.voided ? d.voided + " cancelled" : "none cancelled"}</div></div>
         <div class="kpi"><div class="l">Average order</div><div class="v">${money(avg)}</div><div class="s">${cur}</div></div>
         <div class="kpi"><div class="l">VAT collected</div><div class="v">${money(d.vat)}</div><div class="s">net ${money(d.subtotal)}</div></div>
         <div class="kpi"><div class="l">Cash</div><div class="v">${money(d.cash)}</div><div class="s">card ${money(d.card)}</div></div>
@@ -408,7 +409,7 @@ VIEWS.orders = async () => {
   $("main").innerHTML = `
     <div class="page-head"><h1>Orders</h1><button class="btn" id="o-export">Export Excel (CSV)</button></div>
     <div class="filters">${branchSelect("o-branch")}${rangeControls("o")}
-      <select id="o-status"><option value="">All statuses</option><option value="paid">Paid</option><option value="void">Voided</option><option value="changed">Changed or returned</option></select>
+      <select id="o-status"><option value="">All statuses</option><option value="paid">Completed</option><option value="changed">Changed</option><option value="void">Cancelled</option></select>
       <select id="o-type"><option value="">All types</option>${Object.entries(ORDER_TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
     </div>
     <div id="o-body"></div>`;
@@ -418,10 +419,19 @@ VIEWS.orders = async () => {
     let x = db.from("orders").select("*, customers(name, phone)").eq("business_id", A.biz.id)
       .gte("created_at", dayStartIso(from)).lt("created_at", dayEndIso(to)).order("created_at", { ascending: false }).limit(1000);
     if ($("o-branch").value) x = x.eq("branch_id", $("o-branch").value);
-    if ($("o-status").value === "changed") x = x.not("changed_at", "is", null);
+    if ($("o-status").value === "changed") x = x.eq("status", "paid").not("changed_at", "is", null);
+    else if ($("o-status").value === "paid") x = x.eq("status", "paid").is("changed_at", null);
     else if ($("o-status").value) x = x.eq("status", $("o-status").value);
     if ($("o-type").value) x = x.eq("order_type", $("o-type").value);
     rows = await q(x);
+    // why the changed ones were changed (a change is never older than its order)
+    const why = {};
+    if (rows.some((r) => r.changed_at)) {
+      const changes = await q(db.from("order_changes").select("order_id, returned, added, reason").eq("business_id", A.biz.id)
+        .gte("created_at", dayStartIso(from)).order("created_at", { ascending: false }).limit(1000));
+      changes.reverse().forEach((c) => (why[c.order_id] ||= []).push(changeText(c)));
+    }
+    rows.forEach((r) => (r.why = (why[r.id] || []).join(" / ")));
     const total = rows.filter((r) => r.status === "paid").reduce((s, r) => s + Number(r.total), 0);
     $("o-body").innerHTML = `<p class="muted small">${rows.length} orders · paid total ${money(total)} ${A.biz.currency}</p>` + table([
       { label: "#", get: (r) => r.order_no },
@@ -430,19 +440,28 @@ VIEWS.orders = async () => {
       { label: "Type", get: (r) => ORDER_TYPES[r.order_type] || r.order_type },
       { label: "Customer", get: (r) => r.customers ? (r.customers.name || r.customers.phone) : "" },
       { label: "Payment", get: (r) => PAY[r.payment_method] || r.payment_method },
-      { label: "Status", html: (r) => (r.status === "paid" ? pill("Paid", "ok") : pill("Voided", "bad")) + (r.changed_at ? " " + pill("Changed", "warn") : "") },
+      { label: "Status", html: (r) => orderPill(r) + (r.why ? `<div class="muted small">${esc(r.why)}</div>` : "") },
       { label: "Total", num: true, get: (r) => money(r.total) },
     ], rows, { onRow: true, empty: "No orders in this period." });
     bindRows($("o-body"), rows, orderDetail);
   });
   ["o-branch", "o-range", "o-from", "o-to", "o-status", "o-type"].forEach((id) => ($(id).onchange = load));
   $("o-export").onclick = () => csvDownload(`orders-${today()}.csv`, [
-    ["Order no", "Date", "Branch", "Type", "Customer", "Phone", "Payment", "Status", "Subtotal", "VAT", "Total", "Cash", "Card"],
+    ["Order no", "Date", "Branch", "Type", "Customer", "Phone", "Payment", "Status", "What changed", "Subtotal", "VAT", "Total", "Cash", "Card"],
     ...rows.map((r) => [r.order_no, new Date(r.created_at).toLocaleString(), branchName(r.branch_id), ORDER_TYPES[r.order_type] || r.order_type,
-      r.customers?.name || "", r.customers?.phone || "", r.payment_method, r.status, r.subtotal, r.vat_amount, r.total, r.cash_amount, r.card_amount]),
+      r.customers?.name || "", r.customers?.phone || "", r.payment_method, orderStatus(r)[0], r.why, r.subtotal, r.vat_amount, r.total, r.cash_amount, r.card_amount]),
   ]);
   load();
 };
+
+// Completed, Changed or Cancelled. "open" is an online order that isn't paid yet.
+const orderStatus = (o) => (o.status === "void" ? ["Cancelled", "bad"] : o.status === "open" ? ["Not paid yet", ""]
+  : o.changed_at ? ["Changed", "warn"] : ["Completed", "ok"]);
+const orderPill = (o) => pill(...orderStatus(o));
+const changeText = (c) => [
+  c.returned.length ? "Removed " + c.returned.map((x) => `${qty(x.qty)} × ${x.name}`).join(", ") + (c.reason ? ` (${c.reason})` : "") : "",
+  c.added.length ? "Added " + c.added.map((x) => `${qty(x.qty)} × ${x.name}`).join(", ") : "",
+].filter(Boolean).join("; ");
 
 async function orderDetail(o) {
   const lines = await q(db.from("order_lines").select("*, order_line_addons(name, price)").eq("order_id", o.id));
@@ -452,7 +471,7 @@ async function orderDetail(o) {
   const signed = (n) => (n > 0 ? "+" : "−") + money(Math.abs(n));
   const changesHtml = changes.map((c) => `<div class="panel" style="margin-top:8px">
       <div class="muted small">${new Date(c.created_at).toLocaleString()} · ${esc(who(c.created_by))}</div>
-      ${c.returned.map((x) => `<div>↩ Returned ${qty(x.qty)} × ${esc(x.name)} (${money(x.amount)})</div>`).join("")}
+      ${c.returned.map((x) => `<div>− Removed ${qty(x.qty)} × ${esc(x.name)} (${money(x.amount)})</div>`).join("")}
       ${c.added.map((x) => `<div>＋ Added ${qty(x.qty)} × ${esc(x.name)} (${money(x.amount)})</div>`).join("")}
       ${c.reason ? `<div>Reason: <b>${esc(c.reason)}</b> · ${c.was_made ? "already made, counted as waste" : "not made, back to stock"}</div>` : ""}
       <div>Total ${money(c.old_total)} → <b>${money(c.new_total)}</b>${Number(c.cash_change) ? ` · cash ${signed(Number(c.cash_change))}` : ""}${Number(c.card_change) ? ` · card ${signed(Number(c.card_change))}` : ""}</div></div>`).join("");
@@ -466,17 +485,30 @@ async function orderDetail(o) {
       <tr><td><b>Total</b></td><td class="r"><b>${money(o.total)} ${A.biz.currency}</b></td></tr>
       <tr><td>Paid by ${esc(PAY[o.payment_method] || o.payment_method)}</td><td class="r">cash ${money(o.cash_amount)} · card ${money(o.card_amount)}</td></tr>
     </table>
-    ${o.status === "void" ? `<p>${pill("Voided", "bad")} ${o.voided_at ? new Date(o.voided_at).toLocaleString() : ""}</p>` : ""}
+    <p>${orderPill(o)} ${o.status === "void" && o.voided_at ? new Date(o.voided_at).toLocaleString() : ""}</p>
+    ${o.status === "paid" && lines.length ? `<button type="button" class="btn" id="o-print">Print receipt · طباعة الفاتورة</button>` : ""}
     ${changes.length ? `<div class="sub-h">Changes to this order</div>${changesHtml}` : ""}`;
   openModal({
     title: `Order #${o.order_no}`, html,
-    saveLabel: "Void order", hideSave: o.status !== "paid",
+    saveLabel: "Cancel order", hideSave: o.status !== "paid",
     onSave: async () => {
-      if (!confirm(`Void order #${o.order_no}? Stock will be returned.`)) throw new Error("Cancelled");
+      if (!confirm(`Cancel order #${o.order_no}? Stock will be returned.`)) throw new Error("Nothing was changed");
       await q(db.rpc("void_order", { p_order_id: o.id }));
-      toast("Order voided");
+      toast("Order cancelled");
       go("orders");
     },
+  });
+  if ($("o-print")) $("o-print").onclick = () => run(async () => {
+    const team = await q(db.from("business_members").select("user_id, full_name, email").eq("business_id", A.biz.id));
+    const c = team.find((x) => x.user_id === o.created_by);
+    // printing hides everything outside #receipt, so it must sit directly in <body>
+    if (!$("receipt")) document.body.insertAdjacentHTML("beforeend", `<div id="receipt" class="rcpt"></div>`);
+    await printReceipt(receiptHtml({
+      biz: { ...A.biz, vat_enabled: o.vat_enabled, vat_rate: o.vat_rate, vat_mode: o.vat_mode },
+      branch: A.branches.find((b) => b.id === o.branch_id), cashier: c?.full_name || c?.email || "",
+      order: { ...o, customer: o.customers?.name || o.customers?.phone },
+      lines: lines.map((l) => ({ name: l.name, name_ar: l.name_ar, qty: Number(l.qty), unit: Number(l.unit_price), addons: l.order_line_addons.map((a) => a.name), note: l.note })),
+    }), receiptSettings(A.biz).paper);
   });
 }
 
@@ -928,6 +960,7 @@ VIEWS.branches = async () => {
   $("main").innerHTML = `<div class="page-head"><h1>Branches</h1>${isOwner() ? `<button class="btn primary" id="b-add">+ Branch</button>` : ""}</div><div id="b-body"></div>`;
   $("b-body").innerHTML = table([
     { label: "Branch", html: (r) => `${esc(r.name)} ${r.is_main ? pill("Main", "acc") : ""}${r.name_ar ? `<div class="muted small" dir="rtl">${esc(r.name_ar)}</div>` : ""}` },
+    { label: "Store ID", html: (r) => (r.store_no ? `<b>${r.store_no}</b>` : "") },
     { label: "Phone", get: (r) => r.phone || "" }, { label: "WhatsApp", get: (r) => r.whatsapp || "" },
     { label: "Address", get: (r) => r.address || "" },
     { label: "Status", html: (r) => r.is_active ? pill("Active", "ok") : pill("Inactive", "bad") },

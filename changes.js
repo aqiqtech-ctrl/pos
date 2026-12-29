@@ -21,7 +21,7 @@
   wrap.innerHTML = `
     <div class="modal hidden" id="m-orders"><div class="modal-box" style="max-width:560px">
       <h2>Orders in this session · الطلبات</h2>
-      <p class="muted small">Choose an order to add or return items.</p>
+      <p class="muted small">Tap an order to print it, or to add and remove items.</p>
       <input id="or-search" inputmode="numeric" placeholder="Order number" autocomplete="off" style="margin-bottom:10px" />
       <div id="or-list"></div>
       <div class="modal-actions"><button class="btn" data-close>Close</button></div></div></div>
@@ -47,15 +47,47 @@
     finally { btn.disabled = false; }
   };
   $("or-search").oninput = drawList;
+  const statusHtml = (o) => (o.status === "void" ? `<span class="st bad">Cancelled · ملغي</span>`
+    : o.changed_at ? `<span class="st warn">Changed · معدّل</span>` : `<span class="st ok">Completed · مكتمل</span>`);
+  const changeText = (c) => [
+    c.returned.length ? "Removed " + c.returned.map((x) => `${Number(x.qty)} × ${x.name}`).join(", ") + (c.reason ? ` (${c.reason})` : "") : "",
+    c.added.length ? "Added " + c.added.map((x) => `${Number(x.qty)} × ${x.name}`).join(", ") : "",
+  ].filter(Boolean).join("; ");
+
   function drawList() {
     const s = $("or-search").value.replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\D/g, "");
     const list = orders.filter((o) => String(o.order_no).includes(s)).slice(0, 40);
-    $("or-list").innerHTML = list.map((o) => `<button class="line order-row" data-o="${o.id}" ${o.status === "void" ? "disabled" : ""}>
-        <span class="n">#${o.order_no} · ${time(o.created_at)}</span><span class="lt">${o.status === "void" ? "Cancelled" : money(o.total)}</span>
-        <span class="addons">${o.lines.map((l) => `${Number(l.qty)} × ${esc(l.name)}`).join(", ") || "All items returned"}${o.changed_at && o.status !== "void" ? " · changed" : ""}</span>
+    $("or-list").innerHTML = list.map((o) => `<button class="line order-row" data-o="${o.id}">
+        <span class="n">#${o.order_no} · ${time(o.created_at)}</span><span class="lt">${money(o.total)}</span>
+        <span class="addons">${statusHtml(o)}</span>
+        <span class="addons">${o.lines.map((l) => `${Number(l.qty)} × ${esc(l.name)}`).join(", ") || "All items removed"}</span>
+        ${(o.changes || []).map((c) => `<span class="note">${esc(changeText(c))}</span>`).join("")}
       </button>`).join("") || `<p class="muted">${orders.length ? "No order with that number." : "No orders in this session yet."}</p>`;
-    $("or-list").querySelectorAll("[data-o]").forEach((b) => (b.onclick = () => start(orders.find((o) => o.id === b.dataset.o))));
+    $("or-list").querySelectorAll("[data-o]").forEach((b) => (b.onclick = () => detail(orders.find((o) => o.id === b.dataset.o))));
   }
+
+  // ---------- one order: what is in it, what changed, receipt ----------
+  function detail(o) {
+    const live = o.status !== "void";
+    $("ch-box").innerHTML = `<h2>Order #${o.order_no}</h2>
+      <p>${statusHtml(o)} <span class="muted small">${time(o.created_at)}</span></p>
+      ${o.lines.map((l) => `<div class="summary-row"><span>${Number(l.qty)} × ${esc(l.name)}${l.addons.length ? `<br><span class="muted small">+ ${l.addons.map(esc).join(", ")}</span>` : ""}</span><b>${money(l.unit * l.qty)}</b></div>`).join("")}
+      <div class="summary-row" style="border-top:1px dashed var(--line)"><span>Total</span><b>${money(o.total)} ${esc(S.biz.currency)}</b></div>
+      ${(o.changes || []).length ? `<div class="ask">What changed · التعديلات</div>${o.changes.map((c) => `<p class="small" style="margin:0 0 8px"><b>${time(c.created_at)}</b> ${esc(changeText(c))}<br><span class="muted">Total ${money(c.old_total)} → ${money(c.new_total)}</span></p>`).join("")}` : ""}
+      ${live ? `<button class="btn block" id="od-print">Print receipt · طباعة الفاتورة</button>
+        <button class="btn primary block" id="od-edit" style="margin-top:8px">Add or remove items · إضافة أو حذف</button>` : ""}
+      <div class="modal-actions"><button class="btn ghost" data-close>Close</button></div>`;
+    if (live) {
+      $("od-print").onclick = () => printOrder(o);
+      $("od-edit").onclick = () => { closeModal("m-change"); start(o); };
+    }
+    openModal("m-change");
+  }
+  const printOrder = (o) => printReceipt(receiptHtml({
+    biz: { ...S.biz, vat_enabled: o.vat_enabled, vat_rate: o.vat_rate, vat_mode: o.vat_mode },
+    branch: S.branch, cashier: S.member.full_name || S.user.email, order: o,
+    lines: o.lines.map((l) => ({ ...l, qty: Number(l.qty), unit: Number(l.unit) })),
+  }), receiptSettings(S.biz).paper);
 
   // ---------- change mode: the order panel shows the old items, the menu adds new ones ----------
   function start(order) {
@@ -79,9 +111,10 @@
         const b = ed.back[l.id] || 0, q = Number(l.qty);
         return `<div class="old-line ${b ? "back" : ""}">
           <span class="n">${q} × ${esc(l.name)}${l.addons.length ? `<br><span class="muted small">+ ${l.addons.map(esc).join(", ")}</span>` : ""}
-            ${b ? `<br><span class="small">Returning ${b}</span>` : ""}</span>
-          <span class="ret"><span class="muted small">Return</span><button data-l="${l.id}" data-d="-1" ${b ? "" : "disabled"} aria-label="Return one less">−</button><b>${b}</b>
-            <button data-l="${l.id}" data-d="1" ${b < q ? "" : "disabled"} aria-label="Return one more">+</button></span></div>`;
+            ${b ? `<br><span class="small">Removing ${b} of ${q}</span>` : ""}</span>
+          ${b ? "" : `<button class="btn rm-old" data-l="${l.id}" data-d="1">Remove · حذف</button>`}
+          <span class="ret ${b ? "" : "hidden"}"><button data-l="${l.id}" data-d="-1" ${b ? "" : "disabled"} aria-label="Remove one less">−</button><b>${b}</b>
+            <button data-l="${l.id}" data-d="1" ${b < q ? "" : "disabled"} aria-label="Remove one more">+</button></span></div>`;
       }).join("");
     box.querySelectorAll("[data-d]").forEach((x) => (x.onclick = () => {
       const l = ed.order.lines.find((y) => y.id === x.dataset.l);
@@ -142,7 +175,7 @@
     method = p.delta < 0 && !(o.cash_amount > 0) ? "card" : "cash";
     const back = returns().length > 0;
     $("ch-box").innerHTML = `<h2>Change order #${o.order_no}</h2>
-      ${back ? `<div class="ask">Why is it returned? · سبب الإرجاع</div>
+      ${back ? `<div class="ask">Why is it removed? · سبب الحذف</div>
         <div class="reasons" id="ch-reasons">${REASONS.map(([en, ar], i) => `<button type="button" data-i="${i}">${en}<br><span class="ar">${ar}</span></button>`).join("")}</div>
         <input id="ch-other" class="hidden" maxlength="200" placeholder="Write the reason" style="margin-bottom:12px" />
         <div class="ask">Was it already made? · هل تم تحضيره؟</div>
@@ -173,7 +206,7 @@
   async function save(back) {
     const err = (t) => ($("ch-error").textContent = t);
     const why = reason === "Other" ? $("ch-other").value.trim() : reason;
-    if (back && !why) return err(reason === "Other" ? "Write the reason." : "Choose the reason for the return.");
+    if (back && !why) return err(reason === "Other" ? "Write the reason." : "Choose why it is removed.");
     if (back && made === null) return err("Say whether it was already made.");
     err("");
     const b = $("ch-save"), print = $("ch-print").checked, id = ed.order.id;
@@ -190,18 +223,13 @@
       const gone = data.status === "void";
       $("ch-box").innerHTML = `<h2>Order #${data.order_no} ${gone ? "cancelled" : "changed"}</h2>
         <p style="font-size:18px"><b>${moneyText({ cash: Number(data.cash_change), card: Number(data.card_change) })}</b></p>
-        <p class="muted">${gone ? "All items were returned." : `New total ${money(data.total)} ${esc(S.biz.currency)}`}</p>
+        <p class="muted">${gone ? "All items were removed." : `New total ${money(data.total)} ${esc(S.biz.currency)}`}</p>
         <div class="modal-actions">${gone ? "" : `<button class="btn ghost" id="ch-again">Print receipt</button>`}<button class="btn primary" data-close>Done</button></div>`;
       if (gone) return;
       const receipt = async () => {
         try {
           await fetchOrders();
-          const o = orders.find((x) => x.id === id);
-          printReceipt(receiptHtml({
-            biz: { ...S.biz, vat_enabled: o.vat_enabled, vat_rate: o.vat_rate, vat_mode: o.vat_mode },
-            branch: S.branch, cashier: S.member.full_name || S.user.email, order: o,
-            lines: o.lines.map((l) => ({ ...l, qty: Number(l.qty), unit: Number(l.unit) })),
-          }), receiptSettings(S.biz).paper);
+          await printOrder(orders.find((x) => x.id === id));
         } catch (e) { toast("The change is saved, but the receipt didn't print: " + errText(e), "err"); }
       };
       $("ch-again").onclick = receipt;

@@ -41,7 +41,7 @@
     const list = document.getElementById("on-list");
     list.innerHTML = orders.map((o) => `<div class="line" style="margin-bottom:10px">
       <span class="n">#${esc(o.order_no)} · ${esc(o.customer_name)}</span><span class="lt">${money(o.total)}</span>
-      <span class="addons">${LABEL[o.fulfil_status]} · paid ${new Date(o.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · <a href="tel:${esc(o.customer_phone)}">${esc(o.customer_phone)}</a></span>
+      <span class="addons">${LABEL[o.fulfil_status]} · paid ${new Date(o.created_at).toLocaleTimeString([], { timeZone: RZ, hour: "2-digit", minute: "2-digit" })} · <a href="tel:${esc(o.customer_phone)}">${esc(o.customer_phone)}</a></span>
       <div style="grid-column:1/-1;padding:6px 0">${(o.lines || []).map((l) => `<div><b>${Number(l.qty)} ×</b> ${esc(l.name)}${l.name_ar ? ` <span class="ar muted">${esc(l.name_ar)}</span>` : ""}
         ${l.addons.length ? `<div class="muted small">+ ${l.addons.map(esc).join(", ")}</div>` : ""}${l.note ? `<div class="small"><b>“${esc(l.note)}”</b></div>` : ""}</div>`).join("")}
         ${o.note ? `<div class="small"><b>Order note: “${esc(o.note)}”</b></div>` : ""}</div>

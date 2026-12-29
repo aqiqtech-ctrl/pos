@@ -24,6 +24,34 @@ document.addEventListener("click", (e) => {
   if (e.target.closest(".js-theme")) { e.preventDefault(); Theme.toggle(); }
 });
 
+// ---------- one person, several shops ----------
+// Remembers on this device which shop was opened last. The database decides who may open what.
+const Shop = {
+  key: "pos_shop",
+  pick(list) { // list: the shops this person may open here
+    let id = null;
+    try { id = localStorage.getItem(Shop.key); } catch {}
+    return list.find((m) => m.business_id === id) || list[0];
+  },
+  save(id) { try { localStorage.setItem(Shop.key, id); } catch {} },
+  options(list, current) {
+    const safe = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+    return list.map((m) => `<option value="${safe(m.business_id)}" ${m.business_id === current ? "selected" : ""}>${safe(m.business_name)}</option>`).join("");
+  },
+};
+
+// ---------- sizes: products that share a size_group are one item in several sizes ----------
+const Sizes = {
+  AR: { small: "صغير", medium: "وسط", large: "كبير" },
+  short: (s) => ({ small: "S", medium: "M", large: "L" }[String(s).toLowerCase()] || s),
+  // "Latte (Small)" -> "Latte"
+  base(name, size) {
+    const end = ` (${size})`;
+    return name && size && name.toLowerCase().endsWith(end.toLowerCase()) ? name.slice(0, -end.length) : name;
+  },
+  sort: (list) => [...list].sort((a, b) => Number(a.price) - Number(b.price) || (a.sort_order || 0) - (b.sort_order || 0)),
+};
+
 // ---------- icons ----------
 // [icon, words that match it (English and Arabic)]. The first match wins, so dishes
 // come before ingredients: "Chicken burger" is a burger. To add an icon, add a line.

@@ -16,7 +16,8 @@
     btn.classList.toggle("on", mode);
     bar.classList.toggle("hidden", !mode);
     $("products").classList.toggle("marking", mode);
-    $("products").querySelectorAll(".product").forEach((b) => {
+    $("products").querySelectorAll(".size").forEach((b) => b.classList.toggle("sold", gone.has(b.dataset.id)));
+    $("products").querySelectorAll(".product[data-id]").forEach((b) => {
       const out = gone.has(b.dataset.id);
       b.classList.toggle("sold", out);
       b.querySelector(".sold-tag")?.remove();

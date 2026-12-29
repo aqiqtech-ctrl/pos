@@ -80,16 +80,48 @@ $("mode-seg").querySelectorAll("button").forEach((b) => (b.onclick = () => {
 }));
 renderMode();
 
+// The Store ID is required, except for someone who doesn't know it yet (a new owner, or staff on the
+// first day): email and password are still checked, and the shop is chosen after signing in.
+function askStore(on) {
+  $("store-box").classList.toggle("hidden", !on);
+  $("auth-store").required = on;
+  $("no-store").textContent = on ? "I don't know my Store ID · لا أعرف رقم المتجر" : "Sign in with a Store ID · الدخول برقم المتجر";
+}
+$("no-store").onclick = (e) => { e.preventDefault(); $("auth-error").textContent = ""; askStore(!$("auth-store").required); };
+
 let signUpMode = false;
 $("auth-toggle").onclick = (e) => {
   e.preventDefault();
   signUpMode = !signUpMode;
   $("mode-box").classList.toggle("hidden", signUpMode); // a new account is always the owner
+  askStore(!signUpMode);
+  $("no-store-box").classList.toggle("hidden", signUpMode);
   $("auth-title").textContent = signUpMode ? "Create account" : "Sign in";
   $("auth-submit").textContent = signUpMode ? "Create account" : "Sign in";
   $("auth-toggle").textContent = signUpMode ? "Already have an account? Sign in" : "First time here? Create an account";
   $("auth-error").textContent = "";
 };
+
+// Store ID: says which store to open. The database lists only the stores this person may open.
+let typedShop = null;
+$("auth-store").value = store.get("pos_store_no") || "";
+async function openStore() {
+  typedShop = null;
+  if (!$("auth-store").required) return;
+  const no = $("auth-store").value.replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\D/g, "");
+  store.set("pos_store_no", no);
+  const { data, error } = await db.rpc("my_stores");
+  const found = (data || []).find((s) => String(s.store_no) === no);
+  if (found) {
+    typedShop = found.business_id;
+    Shop.save(found.business_id);
+    store.set("pos_branch", found.branch_id);
+    return;
+  }
+  await db.auth.signOut();
+  throw new Error(!error ? `This account has no access to store ${no}. Check the number, or ask your manager.`
+    : /could not find the function|schema cache/i.test(errText(error)) ? "Store IDs aren't set up yet. Run 11_store_ids.sql in Supabase first." : errText(error));
+}
 
 $("auth-form").onsubmit = async (e) => {
   e.preventDefault();
@@ -109,6 +141,7 @@ $("auth-form").onsubmit = async (e) => {
     } else {
       const { error } = await db.auth.signInWithPassword({ email, password });
       if (error) throw error;
+      await openStore();
     }
     await boot();
   } catch (err) {
@@ -145,8 +178,17 @@ async function boot() {
     document.querySelectorAll(".js-email").forEach((b) => (b.textContent = user.email));
     return show("view-nolink");
   }
-  const active = members.find((m) => m.is_active);
-  if (!active) return show("view-blocked");
+  const mine = members.filter((m) => m.is_active);
+  if (!mine.length) return show("view-blocked");
+  // someone who works in several shops: an open session decides, then the shop they chose last
+  const shops = mine.filter((m) => MODES[mode].roles.includes(m.role));
+  const { data: open } = mode === "cashier"
+    ? await db.from("shifts").select("*").eq("cashier_id", user.id).is("closed_at", null).order("opened_at", { ascending: false })
+    : { data: [] };
+  const session = (open || []).find((s) => shops.some((m) => m.business_id === s.business_id));
+  const active = (session && shops.find((m) => m.business_id === session.business_id))
+    || (typedShop && mine.find((m) => m.business_id === typedShop)) || Shop.pick(shops) || mine[0];
+  if (session && typedShop && typedShop !== session.business_id) toast(`Your session at ${active.business_name} is still open. End it before you open another store.`, "warn");
   S.member = active;
 
   // send the user to the screen they chose, if their role allows it
@@ -172,16 +214,19 @@ async function boot() {
   S.branches = (branches || []).filter((b) => !active.branch_id || b.id === active.branch_id);
 
   // resume an open shift if there is one
-  const { data: open } = await db.from("shifts").select("*")
-    .eq("cashier_id", user.id).is("closed_at", null).limit(1);
-  if (open && open.length) {
-    S.shift = open[0];
+  if (session) {
+    S.shift = session;
     S.branch = S.branches.find((b) => b.id === S.shift.branch_id);
     return startPos();
   }
 
   $("shift-biz").textContent = S.biz.name;
-  $("shift-branch").innerHTML = S.branches.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join("");
+  $("shift-biz").classList.toggle("hidden", shops.length > 1);
+  $("shift-shop-box").classList.toggle("hidden", shops.length < 2);
+  $("shift-shop").innerHTML = Shop.options(shops, active.business_id);
+  $("shift-shop").onchange = (e) => { Shop.save(e.target.value); location.reload(); };
+  $("shift-branch").innerHTML = S.branches.map((b) =>
+    `<option value="${b.id}" ${b.id === store.get("pos_branch") ? "selected" : ""}>${esc(b.name)}${b.store_no ? ` · ${b.store_no}` : ""}</option>`).join("");
   show("view-shift");
 }
 
@@ -252,7 +297,7 @@ async function startPos() {
   $("tb-biz").textContent = S.biz.name;
   $("tb-branch").textContent = S.branch?.name || "";
   $("tb-cashier").textContent = (S.member.full_name || S.user.email) + " · session since " +
-    new Date(S.shift.opened_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    new Date(S.shift.opened_at).toLocaleTimeString([], { timeZone: RZ, hour: "2-digit", minute: "2-digit" });
   renderOrderTypes();
   await loadMenu();
   await refreshLowStock(false);
@@ -322,6 +367,46 @@ const productHtml = (p) => `
       </span>
     </button>`;
 
+// the sizes of an item that can be sold now, smallest price first; empty when it has no sizes
+const sizesOf = (p) => {
+  const list = p.size_group ? Sizes.sort(S.products.filter((x) => x.size_group === p.size_group)) : [];
+  return list.length > 1 ? list : [];
+};
+const sizeButtons = (sizes, on) => sizes.map((x) =>
+  `<button type="button" class="size ${x.id === on ? "on" : ""}" data-id="${x.id}" aria-label="${esc(x.name)}"><b>${esc(Sizes.short(x.size_name))}</b><span>${money(x.price)}</span></button>`).join("");
+
+// one card for all the sizes: tap a size to add it
+function sizedHtml(sizes) {
+  const p = sizes.find((x) => x.image_url) || sizes[0];
+  return `<div class="product sized">
+      <button type="button" class="body" data-sizes="${sizes[0].id}">
+        ${pictureHtml(p, "pic")}
+        ${p.is_combo ? `<span class="tag">Combo</span>` : ""}
+        <span class="n">${esc(Sizes.base(p.name, p.size_name))}</span>
+        ${p.name_ar ? `<span class="ar">${esc(Sizes.base(p.name_ar, p.size_name_ar))}</span>` : ""}
+      </button>
+      <span class="sizes">${sizeButtons(sizes)}</span>
+    </div>`;
+}
+// a list of products as cards, with sizes together
+function cardsHtml(list) {
+  const done = new Set();
+  return list.map((p) => {
+    const sizes = sizesOf(p);
+    if (!sizes.length) return productHtml(p);
+    if (done.has(p.size_group)) return "";
+    done.add(p.size_group);
+    return sizedHtml(sizes);
+  }).join("");
+}
+function chooseSize(id) {
+  const sizes = sizesOf(S.products.find((x) => x.id === id));
+  $("mz-title").textContent = Sizes.base(sizes[0].name, sizes[0].size_name);
+  $("mz-list").innerHTML = sizeButtons(sizes);
+  $("mz-list").querySelectorAll("[data-id]").forEach((b) => (b.onclick = () => { closeModal("m-size"); pickProduct(b.dataset.id); }));
+  openModal("m-size");
+}
+
 function renderProducts() {
   const list = S.products.filter((p) =>
     (S.cat === "all" || p.category_id === S.cat) &&
@@ -330,15 +415,16 @@ function renderProducts() {
   const box = $("products");
   box.className = "products v-" + S.view;
   if (!list.length) box.innerHTML = `<p class="muted">No items.</p>`;
-  else if (!S.grouped) box.innerHTML = list.map(productHtml).join("");
+  else if (!S.grouped) box.innerHTML = cardsHtml(list);
   else {
     const known = new Set(S.categories.map((c) => c.id));
     const groups = [...S.categories.map((c) => [c, list.filter((p) => p.category_id === c.id)]),
       [{ name: "Other", name_ar: "أخرى" }, list.filter((p) => !known.has(p.category_id))]];
     box.innerHTML = groups.filter(([, items]) => items.length).map(([c, items]) =>
-      `<h3 class="cat-h">${esc(c.name)}${c.name_ar ? ` <span class="ar">· ${esc(c.name_ar)}</span>` : ""}</h3>${items.map(productHtml).join("")}`).join("");
+      `<h3 class="cat-h">${esc(c.name)}${c.name_ar ? ` <span class="ar">· ${esc(c.name_ar)}</span>` : ""}</h3>${cardsHtml(items)}`).join("");
   }
-  box.querySelectorAll(".product").forEach((b) => (b.onclick = () => pickProduct(b.dataset.id)));
+  box.querySelectorAll("[data-id]").forEach((b) => (b.onclick = () => pickProduct(b.dataset.id)));
+  box.querySelectorAll("[data-sizes]").forEach((b) => (b.onclick = () => chooseSize(b.dataset.sizes)));
 }
 
 function renderOrderTypes() {
@@ -419,11 +505,27 @@ $("ma-add").onclick = () => {
 };
 
 // ---------- cart ----------
+const lineKey = (product, addons, note) => product.id + "|" + addons.map((a) => a.id).sort().join(",") + "|" + note;
 function addToCart(product, qty, addons, note) {
-  const key = product.id + "|" + addons.map((a) => a.id).sort().join(",") + "|" + note;
+  const key = lineKey(product, addons, note);
   const existing = S.cart.find((l) => l.key === key);
   if (existing) existing.qty = Math.min(MAX_QTY, existing.qty + qty);
   else S.cart.push({ key, product, qty, addons, note });
+  renderCart();
+}
+
+// another size for a line already in the order; add-ons stay when that size offers them
+function changeSize(i, id) {
+  const l = S.cart[i], product = S.products.find((x) => x.id === id);
+  if (!product || product.id === l.product.id) return;
+  const offered = S.addons[id] || [];
+  const addons = l.addons.map((a) => offered.find((o) => o.id === a.id)).filter(Boolean);
+  const lost = l.addons.filter((a) => !addons.some((x) => x.id === a.id));
+  if (lost.length) toast(`Not available in this size: ${lost.map((a) => a.name).join(", ")}`, "warn");
+  const key = lineKey(product, addons, l.note);
+  const same = S.cart.find((x, n) => n !== i && x.key === key);
+  if (same) { same.qty = Math.min(MAX_QTY, same.qty + l.qty); S.cart.splice(i, 1); }
+  else S.cart[i] = { ...l, key, product, addons };
   renderCart();
 }
 
@@ -451,6 +553,8 @@ function renderCart() {
       <span class="lt" data-lt="${i}">${money(unitPrice(l) * l.qty)}</span>
       ${l.addons.length ? `<span class="addons">+ ${l.addons.map((a) => esc(a.name)).join(", ")}</span>` : ""}
       ${l.note ? `<span class="note">“${esc(l.note)}”</span>` : ""}
+      ${sizesOf(l.product).length ? `<span class="line-sizes" data-line="${i}">${sizesOf(l.product).map((x) =>
+        `<button class="size ${x.id === l.product.id ? "on" : ""}" data-size="${x.id}" aria-label="${esc(x.size_name)}">${esc(Sizes.short(x.size_name))}</button>`).join("")}</span>` : ""}
       <div class="qty">
         <button data-i="${i}" data-d="-1">−</button>
         <span class="qbox">
@@ -462,7 +566,8 @@ function renderCart() {
         <button class="rm" data-i="${i}" data-rm>Remove</button>
       </div>
     </div>`).join("");
-  $("cart").querySelectorAll("button").forEach((b) => (b.onclick = () => {
+  $("cart").querySelectorAll("[data-size]").forEach((b) => (b.onclick = () => changeSize(Number(b.parentNode.dataset.line), b.dataset.size)));
+  $("cart").querySelectorAll(".qty button").forEach((b) => (b.onclick = () => {
     const i = Number(b.dataset.i);
     if (b.hasAttribute("data-drop")) {
       return openQtyPop(b, S.cart[i].qty, (n) => { S.cart[i].qty = n; renderCart(); });
@@ -630,7 +735,7 @@ $("btn-close-shift").onclick = () => {
   openEndSession();
 };
 function openEndSession() {
-  $("mc-info").textContent = `Started ${new Date(S.shift.opened_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })} with ${money(S.shift.opening_cash)} ${S.biz.currency} in the drawer.`;
+  $("mc-info").textContent = `Started ${new Date(S.shift.opened_at).toLocaleString([], { timeZone: RZ, dateStyle: "medium", timeStyle: "short" })} with ${money(S.shift.opening_cash)} ${S.biz.currency} in the drawer.`;
   $("mc-info").classList.remove("hidden");
   $("mc-form").classList.remove("hidden");
   $("mc-result").classList.add("hidden");
@@ -655,7 +760,7 @@ $("mc-form").onsubmit = async (e) => {
   $("mc-form").classList.add("hidden");
   $("mc-result").classList.remove("hidden");
   $("mc-result").innerHTML = !isBoss() ? `
-    <p>Session ended at ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.</p>
+    <p>Session ended at ${new Date().toLocaleTimeString([], { timeZone: RZ, hour: "2-digit", minute: "2-digit" })}.</p>
     <div class="summary-row"><span>Cash you counted</span><b>${money(data.closing_cash)} ${cur}</b></div>
     <div class="modal-actions"><button class="btn primary" id="mc-done">Done</button></div>` : `
     <div class="summary-row"><span>Orders</span><b>${data.orders}</b></div>

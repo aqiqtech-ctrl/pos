@@ -38,7 +38,7 @@
   function drawCounts() {
     const n = {};
     S.cart.forEach((l) => (n[l.product.id] = (n[l.product.id] || 0) + l.qty));
-    $("products").querySelectorAll(".product").forEach((b) => {
+    $("products").querySelectorAll(".product[data-id], .size").forEach((b) => {
       b.querySelector(".in-cart")?.remove();
       if (n[b.dataset.id]) b.insertAdjacentHTML("beforeend", `<span class="in-cart">${n[b.dataset.id]}</span>`);
     });

@@ -461,7 +461,7 @@ async function productForm(p = {}) {
       { key: "name_ar", label: "Arabic name", value: Sizes.base(p.name_ar, p.size_name_ar), dir: "rtl" },
       { key: "category_id", label: "Category", type: "select", value: p.category_id || "",
         options: [["", "— none —"], ...A.categories.map((c) => [c.id, c.name])] },
-      { key: "price", label: `Price (${A.biz.currency})`, type: "number", step: "0.01", value: p.price ?? "", required: true },
+      { key: "price", label: `Price (${curSign(A.biz.currency)})`, type: "number", step: "0.01", value: p.price ?? "", required: true },
       { key: "calories", label: "Calories (kcal)", type: "number", value: p.calories ?? "" },
       { key: "sort_order", label: "Display order", type: "number", value: p.sort_order ?? 0 },
       { key: "image_url", label: "Picture on the cashier screen", type: "picture", value: p.image_url },

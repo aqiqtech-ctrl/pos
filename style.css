@@ -1,4 +1,6 @@
 /* Aqiq Tech POS — style.css */
+@font-face { font-family: "Riyal"; src: url("/fonts/riyal-400.woff2") format("woff2"); font-weight: 100 500; size-adjust: 135%; unicode-range: U+20C1; }
+@font-face { font-family: "Riyal"; src: url("/fonts/riyal-700.woff2") format("woff2"); font-weight: 600 900; size-adjust: 135%; unicode-range: U+20C1; }
 :root {
   --bg: #f4f2ee;
   --panel: #ffffff;
@@ -17,7 +19,7 @@
   --danger-soft: #fde8e8;
   color-scheme: light;
   --radius: 12px;
-  --font: "Inter", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font: "Riyal", "Inter", "IBM Plex Sans Arabic", system-ui, sans-serif;
 }
 /* dark mode: ui.js sets data-theme on <html> */
 [data-theme="dark"] {
@@ -49,7 +51,7 @@ body { font-family: var(--font); background: var(--bg); color: var(--ink); font-
 a { color: var(--accent); }
 h1 { font-size: 22px; margin: 0 0 16px; }
 h2 { font-size: 19px; margin: 0 0 12px; }
-[dir="rtl"], .ar { font-family: "IBM Plex Sans Arabic", var(--font); }
+[dir="rtl"], .ar { font-family: "Riyal", "IBM Plex Sans Arabic", var(--font); }
 
 /* ---------- forms & buttons ---------- */
 label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; color: var(--muted); margin-bottom: 12px; }
@@ -169,7 +171,7 @@ label.check input { width: auto; }
 }
 
 /* ---------- receipt: same look in the preview and on paper ---------- */
-.rcpt { color: #000; font-family: "Inter", "IBM Plex Sans Arabic", sans-serif; }
+.rcpt { color: #000; font-family: "Riyal", "Inter", "IBM Plex Sans Arabic", sans-serif; }
 .rcpt-in { font-size: 12px; line-height: 1.4; width: 72mm; }
 .rcpt-in.p58 { width: 52mm; font-size: 11px; }
 .rcpt-in.lg { font-size: 14px; }

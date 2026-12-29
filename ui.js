@@ -2,6 +2,13 @@
 // 1) light / dark mode   2) product pictures: photo, icon, or an automatic icon
 // Load it in <head> so dark mode is applied before the page is drawn.
 
+// ---------- money with the Riyal sign ----------
+// The sign (U+20C1) goes to the left of the number. Its font is in /fonts, because most devices don't have it yet.
+// The \u2066 and \u2069 marks keep that order inside Arabic text. Other currencies keep their code: "10.00 USD".
+const RIYAL = "\u20C1";
+const curSign = (code) => (code === "SAR" ? RIYAL : code);
+const withCur = (text, code) => (code === "SAR" ? `\u2066${RIYAL}\u00A0${text}\u2069` : `${text} ${code}`);
+
 // ---------- dark mode (remembered on each device) ----------
 const Theme = {
   get() { try { return localStorage.getItem("pos_theme") === "dark" ? "dark" : "light"; } catch { return "light"; } },

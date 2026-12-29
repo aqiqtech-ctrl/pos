@@ -107,7 +107,7 @@ function receiptHtml({ biz, branch, cashier, order, lines }) {
     <hr>
     <table>
       ${hasVat ? row("Before VAT · قبل الضريبة", m(order.subtotal)) + row(`VAT ${rate}% · الضريبة`, m(order.vat_amount)) : ""}
-      ${row("Total · الإجمالي", `${m(order.total)} ${e(biz.currency)}`, "total")}
+      ${row("Total · الإجمالي", withCur(m(order.total), e(biz.currency)), "total")}
       ${Number(order.card_amount) > 0 ? row("Card · بطاقة", m(order.card_amount)) : ""}
       ${Number(order.cash_amount) > 0 ? row("Cash · نقداً", m(order.tendered || order.cash_amount)) : ""}
       ${Number(order.change) > 0 ? row("Change · الباقي", m(order.change)) : ""}
@@ -123,7 +123,8 @@ async function printReceipt(html, paper) {
   box.innerHTML = html;
   let page = document.getElementById("receipt-page");
   if (!page) { page = document.createElement("style"); page.id = "receipt-page"; document.head.appendChild(page); }
-  const loaded = Promise.all([...box.querySelectorAll("img")].map((i) => i.decode().catch(() => i.remove())));
+  const fonts = document.fonts ? Promise.all(["400 12px Riyal", "700 12px Riyal"].map((x) => document.fonts.load(x, "\u20C1"))).catch(() => {}) : null; // the Riyal sign
+  const loaded = Promise.all([fonts, ...[...box.querySelectorAll("img")].map((i) => i.decode().catch(() => i.remove()))]);
   await Promise.race([loaded, new Promise((ok) => setTimeout(ok, 3000))]);
   // browsers need a real page length, so measure this receipt (1in = 96px = 25.4mm)
   box.style.cssText = "display:block;position:absolute;left:-9999px;top:0";

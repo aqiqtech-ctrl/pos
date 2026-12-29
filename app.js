@@ -475,7 +475,7 @@ function pickProduct(id) {
 
   picking = { product: p, qty: 1, selected: new Set() };
   $("ma-title").textContent = p.name;
-  $("ma-sub").textContent = money(p.price) + " " + S.biz.currency + (p.name_ar ? " · " + p.name_ar : "");
+  $("ma-sub").textContent = withCur(money(p.price), S.biz.currency) + (p.name_ar ? " · " + p.name_ar : "");
   $("ma-note").value = "";
   setPickQty(1);
   $("ma-list").innerHTML = options.map((a) => `
@@ -601,7 +601,7 @@ function renderTotals() {
     ? `VAT ${Number(S.biz.vat_rate)}% ${S.biz.vat_mode === "inclusive" ? "(included)" : ""}` : "VAT";
   $("t-sub").textContent = money(t.sub);
   $("t-vat").textContent = money(t.vat);
-  $("t-total").textContent = money(t.total) + " " + S.biz.currency;
+  $("t-total").textContent = withCur(money(t.total), S.biz.currency);
   $("btn-pay").disabled = S.cart.length === 0;
 }
 
@@ -620,7 +620,7 @@ function clearOrder() {
 let payMethod = "cash";
 $("btn-pay").onclick = () => {
   const t = calcTotals();
-  $("mp-total").textContent = money(t.total) + " " + S.biz.currency;
+  $("mp-total").textContent = withCur(money(t.total), S.biz.currency);
   $("mp-error").textContent = "";
   $("mp-tendered").value = "";
   $("mp-card").value = "";
@@ -683,7 +683,7 @@ $("mp-confirm").onclick = async () => {
     S.lastReceipt = buildReceipt(data, change, tendered);
     closeModal("m-pay");
     $("md-no").textContent = "#" + data.order_no;
-    $("md-change").textContent = change > 0 ? `Change to give: ${money(change)} ${S.biz.currency}` : `Total ${money(data.total)} ${S.biz.currency}`;
+    $("md-change").textContent = change > 0 ? `Change to give: ${withCur(money(change), S.biz.currency)}` : `Total ${withCur(money(data.total), S.biz.currency)}`;
     openModal("m-done");
     clearOrder();
     refreshLowStock(true);
@@ -735,7 +735,7 @@ $("btn-close-shift").onclick = () => {
   openEndSession();
 };
 function openEndSession() {
-  $("mc-info").textContent = `Started ${new Date(S.shift.opened_at).toLocaleString([], { timeZone: RZ, dateStyle: "medium", timeStyle: "short" })} with ${money(S.shift.opening_cash)} ${S.biz.currency} in the drawer.`;
+  $("mc-info").textContent = `Started ${new Date(S.shift.opened_at).toLocaleString([], { timeZone: RZ, dateStyle: "medium", timeStyle: "short" })} with ${withCur(money(S.shift.opening_cash), S.biz.currency)} in the drawer.`;
   $("mc-info").classList.remove("hidden");
   $("mc-form").classList.remove("hidden");
   $("mc-result").classList.add("hidden");
@@ -761,11 +761,11 @@ $("mc-form").onsubmit = async (e) => {
   $("mc-result").classList.remove("hidden");
   $("mc-result").innerHTML = !isBoss() ? `
     <p>Session ended at ${new Date().toLocaleTimeString([], { timeZone: RZ, hour: "2-digit", minute: "2-digit" })}.</p>
-    <div class="summary-row"><span>Cash you counted</span><b>${money(data.closing_cash)} ${cur}</b></div>
+    <div class="summary-row"><span>Cash you counted</span><b>${withCur(money(data.closing_cash), cur)}</b></div>
     <div class="modal-actions"><button class="btn primary" id="mc-done">Done</button></div>` : `
     <div class="summary-row"><span>Orders</span><b>${data.orders}</b></div>
-    <div class="summary-row"><span>Cash sales</span><b>${money(data.cash_sales)} ${cur}</b></div>
-    <div class="summary-row"><span>Card sales</span><b>${money(data.card_sales)} ${cur}</b></div>
+    <div class="summary-row"><span>Cash sales</span><b>${withCur(money(data.cash_sales), cur)}</b></div>
+    <div class="summary-row"><span>Card sales</span><b>${withCur(money(data.card_sales), cur)}</b></div>
     <div class="summary-row"><span>Opening cash</span><b>${money(data.opening_cash)}</b></div>
     <div class="summary-row"><span>Expected in drawer</span><b>${money(data.expected_cash)}</b></div>
     <div class="summary-row"><span>Counted</span><b>${money(data.closing_cash)}</b></div>

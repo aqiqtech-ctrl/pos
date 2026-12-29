@@ -72,7 +72,7 @@
     $("ch-box").innerHTML = `<h2>Order #${o.order_no}</h2>
       <p>${statusHtml(o)} <span class="muted small">${time(o.created_at)}</span></p>
       ${o.lines.map((l) => `<div class="summary-row"><span>${Number(l.qty)} × ${esc(l.name)}${l.addons.length ? `<br><span class="muted small">+ ${l.addons.map(esc).join(", ")}</span>` : ""}</span><b>${money(l.unit * l.qty)}</b></div>`).join("")}
-      <div class="summary-row" style="border-top:1px dashed var(--line)"><span>Total</span><b>${money(o.total)} ${esc(S.biz.currency)}</b></div>
+      <div class="summary-row" style="border-top:1px dashed var(--line)"><span>Total</span><b>${withCur(money(o.total), esc(S.biz.currency))}</b></div>
       ${(o.changes || []).length ? `<div class="ask">What changed · التعديلات</div>${o.changes.map((c) => `<p class="small" style="margin:0 0 8px"><b>${time(c.created_at)}</b> ${esc(changeText(c))}<br><span class="muted">Total ${money(c.old_total)} → ${money(c.new_total)}</span></p>`).join("")}` : ""}
       ${live ? `<button class="btn block" id="od-print">Print receipt · طباعة الفاتورة</button>
         <button class="btn primary block" id="od-edit" style="margin-top:8px">Add or remove items · إضافة أو حذف</button>` : ""}
@@ -182,7 +182,7 @@
         <div class="seg two" id="ch-made"><button type="button" data-m="0">No, back to stock</button><button type="button" data-m="1">Yes, count as waste</button></div>` : ""}
       ${choose ? `<div class="ask">${p.delta > 0 ? "How does the customer pay the difference?" : "Give back as"}</div>
         <div class="seg two" id="ch-method"><button type="button" data-m="cash">Cash</button><button type="button" data-m="card">Card</button></div>` : ""}
-      <div class="pay-total">${p.delta < 0 ? "−" : ""}${money(Math.abs(p.delta))} ${esc(S.biz.currency)}</div>
+      <div class="pay-total">${p.delta < 0 ? "−" : ""}${withCur(money(Math.abs(p.delta)), esc(S.biz.currency))}</div>
       <p id="ch-money" style="text-align:center"></p>
       <label class="check print-check"><input type="checkbox" id="ch-print" ${receiptSettings(S.biz).auto_print ? "checked" : ""} /> Print the new receipt</label>
       <p class="error" id="ch-error" role="alert"></p>
@@ -223,7 +223,7 @@
       const gone = data.status === "void";
       $("ch-box").innerHTML = `<h2>Order #${data.order_no} ${gone ? "cancelled" : "changed"}</h2>
         <p style="font-size:18px"><b>${moneyText({ cash: Number(data.cash_change), card: Number(data.card_change) })}</b></p>
-        <p class="muted">${gone ? "All items were removed." : `New total ${money(data.total)} ${esc(S.biz.currency)}`}</p>
+        <p class="muted">${gone ? "All items were removed." : `New total ${withCur(money(data.total), esc(S.biz.currency))}`}</p>
         <div class="modal-actions">${gone ? "" : `<button class="btn ghost" id="ch-again">Print receipt</button>`}<button class="btn primary" data-close>Done</button></div>`;
       if (gone) return;
       const receipt = async () => {

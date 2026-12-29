@@ -6,9 +6,11 @@
 <title>Menu · المنيو</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/moyasar-payment-form@2.3.4/dist/moyasar.css" />
 <style>
+@font-face { font-family: "Riyal"; src: url("/fonts/riyal-400.woff2") format("woff2"); font-weight: 100 500; size-adjust: 135%; unicode-range: U+20C1; }
+@font-face { font-family: "Riyal"; src: url("/fonts/riyal-700.woff2") format("woff2"); font-weight: 600 900; size-adjust: 135%; unicode-range: U+20C1; }
   :root { --bg:#f7f3ea; --panel:#fff; --ink:#1c1b19; --muted:#6b665f; --line:#e6e0d5; --accent:#c2410c; --soft:#fdf0e8; --ok:#15803d; }
   * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 "IBM Plex Sans Arabic","Inter",system-ui,sans-serif; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 "Riyal","IBM Plex Sans Arabic","Inter",system-ui,sans-serif; -webkit-tap-highlight-color:transparent; }
   .hidden { display:none !important; }
   button, input, textarea { font:inherit; color:inherit; }
   button { cursor:pointer; }
@@ -128,7 +130,7 @@ const DB_AR = {
 let lang = store.get("em_lang") === "en" ? "en" : "ar";
 const t = (k) => T[lang][k];
 const nm = (o) => (lang === "ar" ? o.name_ar || o.name : o.name);
-const money = (n) => `${Number(n || 0).toFixed(2)} ${M && M.business.currency !== "SAR" ? M.business.currency : t("cur")}`;
+const money = (n) => withCur(Number(n || 0).toFixed(2), M?.business.currency || "SAR");
 
 const params = new URLSearchParams(location.search);
 let branchId = params.get("b");

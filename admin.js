@@ -380,9 +380,9 @@ VIEWS.dashboard = async () => {
     const types = Object.entries(d.by_type || {}).map(([k, v]) => ({ k, ...v }));
     $("d-body").innerHTML = `
       <div class="kpis">
-        <div class="kpi"><div class="l">Sales</div><div class="v">${money(d.total)}</div><div class="s">${cur} incl. VAT</div></div>
+        <div class="kpi"><div class="l">Sales</div><div class="v">${withCur(money(d.total), cur)}</div><div class="s">incl. VAT</div></div>
         <div class="kpi"><div class="l">Orders</div><div class="v">${d.orders}</div><div class="s">${d.voided ? d.voided + " cancelled" : "none cancelled"}</div></div>
-        <div class="kpi"><div class="l">Average order</div><div class="v">${money(avg)}</div><div class="s">${cur}</div></div>
+        <div class="kpi"><div class="l">Average order</div><div class="v">${withCur(money(avg), cur)}</div><div class="s">per order</div></div>
         <div class="kpi"><div class="l">VAT collected</div><div class="v">${money(d.vat)}</div><div class="s">net ${money(d.subtotal)}</div></div>
         <div class="kpi"><div class="l">Cash</div><div class="v">${money(d.cash)}</div><div class="s">card ${money(d.card)}</div></div>
         <div class="kpi"><div class="l">Purchases</div><div class="v">${money(d.purchases.total)}</div><div class="s">unpaid ${money(d.purchases.unpaid)}</div></div>
@@ -434,7 +434,7 @@ VIEWS.orders = async () => {
     }
     rows.forEach((r) => (r.why = (why[r.id] || []).join(" / ")));
     const total = rows.filter((r) => r.status === "paid").reduce((s, r) => s + Number(r.total), 0);
-    $("o-body").innerHTML = `<p class="muted small">${rows.length} orders · paid total ${money(total)} ${A.biz.currency}</p>` + table([
+    $("o-body").innerHTML = `<p class="muted small">${rows.length} orders · paid total ${withCur(money(total), A.biz.currency)}</p>` + table([
       { label: "#", get: (r) => r.order_no },
       { label: "Time", get: (r) => new Date(r.created_at).toLocaleString([], { timeZone: RZ }) },
       { label: "Branch", get: (r) => branchName(r.branch_id) },
@@ -483,7 +483,7 @@ async function orderDetail(o) {
       ${l.note ? `<div class="muted small">“${esc(l.note)}”</div>` : ""}</td><td class="r">${money(l.line_total)}</td></tr>`).join("")}
       <tr><td>Subtotal</td><td class="r">${money(o.subtotal)}</td></tr>
       <tr><td>VAT ${Number(o.vat_rate)}% ${o.vat_mode === "inclusive" ? "(included)" : ""}</td><td class="r">${money(o.vat_amount)}</td></tr>
-      <tr><td><b>Total</b></td><td class="r"><b>${money(o.total)} ${A.biz.currency}</b></td></tr>
+      <tr><td><b>Total</b></td><td class="r"><b>${withCur(money(o.total), A.biz.currency)}</b></td></tr>
       <tr><td>Paid by ${esc(PAY[o.payment_method] || o.payment_method)}</td><td class="r">cash ${money(o.cash_amount)} · card ${money(o.card_amount)}</td></tr>
     </table>
     <p>${orderPill(o)} ${o.status === "void" && o.voided_at ? new Date(o.voided_at).toLocaleString([], { timeZone: RZ }) : ""}</p>
@@ -836,7 +836,7 @@ VIEWS.purchases = async () => {
     if ($("p-status").value) x = x.eq("payment_status", $("p-status").value);
     rows = await q(x);
     const tot = rows.reduce((s, r) => s + Number(r.total), 0), paid = rows.reduce((s, r) => s + Number(r.paid_amount), 0);
-    $("p-body").innerHTML = `<p class="muted small">${rows.length} purchases · total ${money(tot)} · paid ${money(paid)} · remaining ${money(tot - paid)} ${A.biz.currency}</p>` + table([
+    $("p-body").innerHTML = `<p class="muted small">${rows.length} purchases · total ${money(tot)} · paid ${money(paid)} · remaining ${withCur(money(tot - paid), A.biz.currency)}</p>` + table([
       { label: "Date", get: (r) => r.purchase_date }, { label: "Supplier", get: (r) => r.suppliers?.name || "—" },
       { label: "Branch", get: (r) => branchName(r.branch_id) }, { label: "Invoice", get: (r) => r.invoice_no || "" },
       { label: "Paid by", get: (r) => PAY[r.payment_method] || r.payment_method },
@@ -891,7 +891,7 @@ function purchaseForm() {
       <div class="rowline muted small" style="margin-bottom:2px"><span>Item</span><span>Quantity</span><span>Unit cost</span><span></span></div>
       <div class="rows" id="pl-rows"></div>
       <button type="button" class="btn ghost" id="pl-add">+ Item</button>
-      <p><b>Total: <span id="pl-total">0.00</span> ${A.biz.currency}</b></p>
+      <p><b>Total: ${curSign(A.biz.currency)} <span id="pl-total">0.00</span></b></p>
       <div class="fgrid">
         <label>How was it paid <select id="pl-method">${methods.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select></label>
         <label>Amount paid now <input type="number" id="pl-paid" min="0" step="0.01" placeholder="full amount" /></label>
@@ -939,7 +939,7 @@ async function purchaseDetail(p) {
       { label: "Qty", num: true, get: (r) => `${qty(r.qty)} ${r.inventory_items?.unit || ""}` },
       { label: "Unit cost", num: true, get: (r) => money(r.unit_cost) },
       { label: "Total", num: true, get: (r) => money(r.line_total) },
-    ], lines) + `<p><b>Total ${money(p.total)} ${A.biz.currency}</b> · remaining ${money(p.total - p.paid_amount)}</p>`,
+    ], lines) + `<p><b>Total ${withCur(money(p.total), A.biz.currency)}</b> · remaining ${money(p.total - p.paid_amount)}</p>`,
     fields: [
       { key: "paid", label: "Amount paid so far", type: "number", step: "0.01", value: p.paid_amount },
       { key: "method", label: "Payment method", type: "select", value: p.payment_method,

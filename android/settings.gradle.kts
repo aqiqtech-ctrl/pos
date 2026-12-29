@@ -15,7 +15,10 @@ dependencyResolutionManagement {
                 value = providers.environmentVariable("NEARPAY_MAVEN_TOKEN").getOrElse("")
             }
             authentication { create<HttpHeaderAuthentication>("header") }
-            content { includeGroupByRegex("io\\.nearpay.*") }
+            content {
+                includeGroupByRegex("io\\.nearpay.*")
+                includeGroup("local.libs") // card-reader libraries that the NearPay kit depends on
+            }
         }
     }
 }

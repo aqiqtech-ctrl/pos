@@ -103,3 +103,6 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .r-side { position: sticky; top: 0; max-width: 330px; }
 #r-preview { background: #fff; padding: 5mm 4mm; border: 1px solid var(--line); box-shadow: 0 8px 26px rgba(0,0,0,.14); width: fit-content; }
 @media (max-width: 1100px) { .rdesign { grid-template-columns: minmax(0, 1fr); } .r-side { position: static; } }
+#size-box { grid-column: 1 / -1; margin-bottom: 12px; }
+#size-box .rowline { margin-bottom: 6px; }
+@media (max-width: 480px) { #size-box .rowline { grid-template-columns: 1fr 80px 70px 36px; } }

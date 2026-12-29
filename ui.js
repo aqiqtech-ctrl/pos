@@ -40,6 +40,18 @@ const Shop = {
   },
 };
 
+// ---------- sizes: products that share a size_group are one item in several sizes ----------
+const Sizes = {
+  AR: { small: "صغير", medium: "وسط", large: "كبير" },
+  short: (s) => ({ small: "S", medium: "M", large: "L" }[String(s).toLowerCase()] || s),
+  // "Latte (Small)" -> "Latte"
+  base(name, size) {
+    const end = ` (${size})`;
+    return name && size && name.toLowerCase().endsWith(end.toLowerCase()) ? name.slice(0, -end.length) : name;
+  },
+  sort: (list) => [...list].sort((a, b) => Number(a.price) - Number(b.price) || (a.sort_order || 0) - (b.sort_order || 0)),
+};
+
 // ---------- icons ----------
 // [icon, words that match it (English and Arabic)]. The first match wins, so dishes
 // come before ingredients: "Chicken burger" is a burger. To add an icon, add a line.

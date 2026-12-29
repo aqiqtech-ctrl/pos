@@ -60,7 +60,7 @@ const WHERE = {
   posonly: ["Cashier only", (p) => p.is_active && onPos(p) && !p.show_on_emenu], emenuonly: ["E-menu only", (p) => p.is_active && p.show_on_emenu && !onPos(p)],
   none: ["Not shown anywhere", (p) => !p.is_active || (!onPos(p) && !p.show_on_emenu)],
 };
-const needs09 = (e) => (/show_on_pos/i.test(errText(e)) ? new Error("Run 09_order_changes.sql in Supabase first.") : e);
+const needs09 = (e) => (/size_group|size_name/i.test(errText(e)) ? new Error("Run 12_sizes.sql in Supabase first.") : /show_on_pos/i.test(errText(e)) ? new Error("Run 09_order_changes.sql in Supabase first.") : e);
 
 function productsPage(body) {
   $("m-add").textContent = "+ Product";
@@ -208,6 +208,7 @@ async function exportMenu() {
     ["Empty cells are left as they are. Deleting a row does not delete the product: write No under On sale instead."],
     ["A category that doesn't exist yet is created for you."],
     ["Add-ons: list them in the Add-ons sheet with their price, then write their names in the Add-ons column of a product, with commas between them."],
+    ["Sizes: one row per size, with the size in brackets: Latte (Small), Latte (Medium), Latte (Large). The cashier sees one Latte with its sizes."],
     ["Cashier menu / E-menu: Yes or No decides where the product appears."],
     ["Example row: Category = Drinks, Name = Iced latte, Name (Arabic) = ايس لاتيه, Price = 14"]].forEach((r) => help.addRow(r));
   help.getRow(1).font = { bold: true, size: 14 };
@@ -399,6 +400,7 @@ async function importMenu(file) {
         const m = errText(needs09(e));
         throw new Error(`${m}${done ? ` (${done} of ${total} were saved)` : ""}. Close this and import the same file again: what is already saved won't be added twice.`);
       }
+      await db.rpc("group_sizes", { p_business_id: A.biz.id }); // sizes come in as "Latte (Small)", "Latte (Large)"
       toast(`Menu imported: ${plan.add.length} new, ${plan.change.length} changed`);
       VIEWS.menu();
     },
@@ -447,15 +449,16 @@ async function productForm(p = {}) {
     q(db.from("combo_items").select("item_product_id, qty").eq("combo_product_id", p.id)),
     q(db.from("recipes").select("inventory_item_id, qty").eq("product_id", p.id)),
   ]) : [[], [], []];
+  const family = p.size_group ? Sizes.sort(A.products.filter((x) => x.size_group === p.size_group)) : [];
   const linked = new Set(links.map((l) => l.addon_id));
   const others = A.products.filter((x) => x.id !== p.id && !x.is_combo);
 
   let savePicture;
   openModal({
-    title: p.id ? `Edit ${p.name}` : "New product", wide: true,
+    title: p.id ? `Edit ${Sizes.base(p.name, p.size_name)}` : "New product", wide: true,
     fields: [
-      { key: "name", label: "Name", value: p.name, required: true },
-      { key: "name_ar", label: "Arabic name", value: p.name_ar, dir: "rtl" },
+      { key: "name", label: "Name", value: Sizes.base(p.name, p.size_name), required: true },
+      { key: "name_ar", label: "Arabic name", value: Sizes.base(p.name_ar, p.size_name_ar), dir: "rtl" },
       { key: "category_id", label: "Category", type: "select", value: p.category_id || "",
         options: [["", "— none —"], ...A.categories.map((c) => [c.id, c.name])] },
       { key: "price", label: `Price (${A.biz.currency})`, type: "number", step: "0.01", value: p.price ?? "", required: true },
@@ -469,6 +472,12 @@ async function productForm(p = {}) {
       { key: "is_combo", label: "This is a combo (made of other products)", type: "checkbox", value: p.is_combo, full: true },
     ],
     html: `
+      <div id="size-box" class="full"><div class="sub-h">Sizes</div>
+      <p class="muted small">Optional. The cashier sees one card and taps the size. Use any names: Small, Medium, Large, Family…</p>
+      <datalist id="size-names"><option>Small</option><option>Medium</option><option>Large</option></datalist>
+      <div class="rowline muted small hidden" id="size-head"><span>Size</span><span>Price</span><span>Calories</span><span></span></div>
+      <div class="rows" id="size-rows"></div>
+      <button type="button" class="btn ghost" id="size-add">+ Size</button></div>
       <div class="sub-h">Add-ons the cashier can choose</div>
       ${A.addons.length ? `<div class="checks">${A.addons.map((a) => `<label><input type="checkbox" class="pa" value="${a.id}" ${linked.has(a.id) ? "checked" : ""}/>
         ${esc(a.name)} <span class="muted small">${Number(a.price) ? "+" + money(a.price) : "free"}</span></label>`).join("")}</div>`
@@ -478,7 +487,8 @@ async function productForm(p = {}) {
         <div class="rows" id="combo-rows"></div>
         <button type="button" class="btn ghost" id="combo-add">+ Item in combo</button>
       </div>
-      <div class="sub-h">Recipe — what one unit uses from inventory</div>
+      <div class="sub-h">Recipe${p.size_name ? ` of ${esc(p.size_name)}` : ""} — what one unit uses from inventory</div>
+      ${p.size_name ? `<p class="muted small">Each size has its own recipe. Open another size from the menu list to change its recipe.</p>` : ""}
       <p class="muted small">Stock is deducted automatically on every sale.${p.is_combo ? " For combos, the items' own recipes are used too." : ""}</p>
       <div class="rows" id="rec-rows"></div>
       <button type="button" class="btn ghost" id="rec-add">+ Ingredient</button>`,
@@ -497,8 +507,36 @@ async function productForm(p = {}) {
       if (new Set(recRows.map((r) => r.inventory_item_id)).size !== recRows.length) throw new Error("An ingredient is listed twice");
       if (new Set(comboRows.map((r) => r.item_product_id)).size !== comboRows.length) throw new Error("A combo item is listed twice");
 
+      // sizes: the first row is this product when it had no sizes before
+      const sizes = [...document.querySelectorAll("#size-rows .rowline")].map((l) => {
+        const [n, price, cal] = [...l.querySelectorAll("input")].map((i) => i.value.trim());
+        return { id: l.dataset.id || null, size: n, price, calories: cal === "" ? null : Math.round(Number(cal)) };
+      });
+      const own = sizes.find((s) => s.id === p.id) || (family.length ? null : sizes[0]);
+      if (sizes.length) {
+        if (sizes.length === 1) throw new Error("Add at least two sizes, or remove them all");
+        if (sizes.some((s) => !s.size || /[()]/.test(s.size))) throw new Error("Write a name for every size, without brackets");
+        if (sizes.some((s) => s.price === "" || !(Number(s.price) >= 0))) throw new Error("Write a price for every size");
+        if (new Set(sizes.map((s) => s.size.toLowerCase())).size !== sizes.length) throw new Error("A size is listed twice");
+        if (!own) throw new Error(`To remove ${p.size_name}, open another size of this product and remove it there`);
+      }
+      const removed = family.filter((f) => f.id !== p.id && !sizes.some((s) => s.id === f.id));
+      if (removed.length && !confirm(`Take ${removed.map((f) => f.size_name).join(", ")} off the menu? Old orders keep it.`)) throw new Error("Nothing was saved");
+      const group = sizes.length ? p.size_group || crypto.randomUUID() : null;
+      const base = { name: row.name, name_ar: row.name_ar }; // without a size
+      const named = (s) => {
+        const ar = family.find((f) => f.id === s.id && f.size_name === s.size)?.size_name_ar || Sizes.AR[s.size.toLowerCase()] || s.size;
+        return { name: `${base.name} (${s.size})`, name_ar: base.name_ar ? `${base.name_ar} (${ar})` : null, price: Number(s.price),
+          calories: s.calories, size_group: group, size_name: s.size, size_name_ar: ar };
+      };
+      const shared = { ...row }; // before this size's own name and price go in
+      if (own) Object.assign(row, named(own));
+      else if (family.length) Object.assign(row, { size_group: null, size_name: null, size_name_ar: null });
+
       row.image_url = await savePicture();
       let id = p.id;
+      // a size taken off the menu first, so its name is free again
+      for (const f of removed) await q(db.from("products").update({ is_active: false, size_group: null, size_name: null, size_name_ar: null }).eq("id", f.id));
       if (id) await q(db.from("products").update(row).eq("id", id)).catch((e) => { throw needs09(e); });
       else id = (await q(db.from("products").insert(row).select("id").single()).catch((e) => { throw needs09(e); })).id;
 
@@ -509,9 +547,53 @@ async function productForm(p = {}) {
       if (row.is_combo && comboRows.length) await q(db.from("combo_items").insert(comboRows.map((r) => ({ business_id: b, combo_product_id: id, ...r }))));
       await q(db.from("recipes").delete().eq("product_id", id));
       if (recRows.length) await q(db.from("recipes").insert(recRows.map((r) => ({ business_id: b, product_id: id, ...r }))));
+
+      // the other sizes: same category, add-ons and picture; their own price, calories and recipe
+      const changed = {};
+      for (const k of ["category_id", "description", "is_active", "show_on_pos", "show_on_emenu", "image_url"]) {
+        if (!p.id || (p[k] ?? null) !== (row[k] ?? null)) changed[k] = row[k];
+      }
+      for (const s of sizes.filter((x) => x !== own)) {
+        let sid = s.id;
+        if (sid) await q(db.from("products").update({ ...changed, ...named(s) }).eq("id", sid));
+        else {
+          sid = (await q(db.from("products").insert({ ...shared, image_url: row.image_url, ...named(s) }).select("id").single())).id;
+          if (row.is_combo) await q(db.from("combo_items").insert(comboRows.map((r) => ({ business_id: b, combo_product_id: sid, ...r }))));
+          if (recRows.length) await q(db.from("recipes").insert(recRows.map((r) => ({ business_id: b, product_id: sid, ...r }))));
+        }
+        await q(db.from("product_addons").delete().eq("product_id", sid));
+        if (addonIds.length) await q(db.from("product_addons").insert(addonIds.map((a) => ({ business_id: b, product_id: sid, addon_id: a }))));
+      }
       toast("Product saved"); VIEWS.menu();
     },
   });
+
+  // ---------- size rows ----------
+  const priceBox = $("f-price"), calBox = $("f-calories");
+  $("f-sort_order").closest("label").after($("size-box")); // next to the price, not at the end of the form
+  const drawSizes = () => {
+    const on = !!$("size-rows").children.length;
+    $("size-head").classList.toggle("hidden", !on);
+    [priceBox, calBox].forEach((x) => x.closest("label").classList.toggle("hidden", on)); // each size has its own
+    priceBox.required = !on;
+  };
+  const addSize = (s) => {
+    $("size-rows").insertAdjacentHTML("beforeend", `<div class="rowline" data-id="${s.id || ""}">
+      <input list="size-names" value="${esc(s.size_name || "")}" placeholder="Size" maxlength="20" aria-label="Size" />
+      <input type="number" min="0" step="0.01" value="${s.price ?? ""}" placeholder="0.00" aria-label="Price" />
+      <input type="number" min="0" step="1" value="${s.calories ?? ""}" placeholder="kcal" aria-label="Calories" />
+      <button type="button" class="x" aria-label="Remove this size">×</button></div>`);
+    const l = $("size-rows").lastElementChild;
+    l.querySelector(".x").onclick = () => { l.remove(); drawSizes(); };
+    drawSizes();
+  };
+  family.forEach(addSize);
+  $("size-add").onclick = () => {
+    const used = [...$("size-rows").querySelectorAll("input[list]")].map((i) => i.value.trim().toLowerCase());
+    if (used.length) return addSize({ size_name: ["Small", "Medium", "Large"].find((n) => !used.includes(n.toLowerCase())) || "" });
+    addSize({ id: p.id, size_name: "Small", price: priceBox.value, calories: calBox.value });
+    addSize({ size_name: "Large" });
+  };
 
   savePicture = bindPictureField(p.image_url);
   const addCombo = rowsEditor("combo-rows", combo, (r) => `<div class="rowline two">

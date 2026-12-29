@@ -357,6 +357,46 @@ const productHtml = (p) => `
       </span>
     </button>`;
 
+// the sizes of an item that can be sold now, smallest price first; empty when it has no sizes
+const sizesOf = (p) => {
+  const list = p.size_group ? Sizes.sort(S.products.filter((x) => x.size_group === p.size_group)) : [];
+  return list.length > 1 ? list : [];
+};
+const sizeButtons = (sizes, on) => sizes.map((x) =>
+  `<button type="button" class="size ${x.id === on ? "on" : ""}" data-id="${x.id}" aria-label="${esc(x.name)}"><b>${esc(Sizes.short(x.size_name))}</b><span>${money(x.price)}</span></button>`).join("");
+
+// one card for all the sizes: tap a size to add it
+function sizedHtml(sizes) {
+  const p = sizes.find((x) => x.image_url) || sizes[0];
+  return `<div class="product sized">
+      <button type="button" class="body" data-sizes="${sizes[0].id}">
+        ${pictureHtml(p, "pic")}
+        ${p.is_combo ? `<span class="tag">Combo</span>` : ""}
+        <span class="n">${esc(Sizes.base(p.name, p.size_name))}</span>
+        ${p.name_ar ? `<span class="ar">${esc(Sizes.base(p.name_ar, p.size_name_ar))}</span>` : ""}
+      </button>
+      <span class="sizes">${sizeButtons(sizes)}</span>
+    </div>`;
+}
+// a list of products as cards, with sizes together
+function cardsHtml(list) {
+  const done = new Set();
+  return list.map((p) => {
+    const sizes = sizesOf(p);
+    if (!sizes.length) return productHtml(p);
+    if (done.has(p.size_group)) return "";
+    done.add(p.size_group);
+    return sizedHtml(sizes);
+  }).join("");
+}
+function chooseSize(id) {
+  const sizes = sizesOf(S.products.find((x) => x.id === id));
+  $("mz-title").textContent = Sizes.base(sizes[0].name, sizes[0].size_name);
+  $("mz-list").innerHTML = sizeButtons(sizes);
+  $("mz-list").querySelectorAll("[data-id]").forEach((b) => (b.onclick = () => { closeModal("m-size"); pickProduct(b.dataset.id); }));
+  openModal("m-size");
+}
+
 function renderProducts() {
   const list = S.products.filter((p) =>
     (S.cat === "all" || p.category_id === S.cat) &&
@@ -365,15 +405,16 @@ function renderProducts() {
   const box = $("products");
   box.className = "products v-" + S.view;
   if (!list.length) box.innerHTML = `<p class="muted">No items.</p>`;
-  else if (!S.grouped) box.innerHTML = list.map(productHtml).join("");
+  else if (!S.grouped) box.innerHTML = cardsHtml(list);
   else {
     const known = new Set(S.categories.map((c) => c.id));
     const groups = [...S.categories.map((c) => [c, list.filter((p) => p.category_id === c.id)]),
       [{ name: "Other", name_ar: "أخرى" }, list.filter((p) => !known.has(p.category_id))]];
     box.innerHTML = groups.filter(([, items]) => items.length).map(([c, items]) =>
-      `<h3 class="cat-h">${esc(c.name)}${c.name_ar ? ` <span class="ar">· ${esc(c.name_ar)}</span>` : ""}</h3>${items.map(productHtml).join("")}`).join("");
+      `<h3 class="cat-h">${esc(c.name)}${c.name_ar ? ` <span class="ar">· ${esc(c.name_ar)}</span>` : ""}</h3>${cardsHtml(items)}`).join("");
   }
-  box.querySelectorAll(".product").forEach((b) => (b.onclick = () => pickProduct(b.dataset.id)));
+  box.querySelectorAll("[data-id]").forEach((b) => (b.onclick = () => pickProduct(b.dataset.id)));
+  box.querySelectorAll("[data-sizes]").forEach((b) => (b.onclick = () => chooseSize(b.dataset.sizes)));
 }
 
 function renderOrderTypes() {
@@ -454,11 +495,27 @@ $("ma-add").onclick = () => {
 };
 
 // ---------- cart ----------
+const lineKey = (product, addons, note) => product.id + "|" + addons.map((a) => a.id).sort().join(",") + "|" + note;
 function addToCart(product, qty, addons, note) {
-  const key = product.id + "|" + addons.map((a) => a.id).sort().join(",") + "|" + note;
+  const key = lineKey(product, addons, note);
   const existing = S.cart.find((l) => l.key === key);
   if (existing) existing.qty = Math.min(MAX_QTY, existing.qty + qty);
   else S.cart.push({ key, product, qty, addons, note });
+  renderCart();
+}
+
+// another size for a line already in the order; add-ons stay when that size offers them
+function changeSize(i, id) {
+  const l = S.cart[i], product = S.products.find((x) => x.id === id);
+  if (!product || product.id === l.product.id) return;
+  const offered = S.addons[id] || [];
+  const addons = l.addons.map((a) => offered.find((o) => o.id === a.id)).filter(Boolean);
+  const lost = l.addons.filter((a) => !addons.some((x) => x.id === a.id));
+  if (lost.length) toast(`Not available in this size: ${lost.map((a) => a.name).join(", ")}`, "warn");
+  const key = lineKey(product, addons, l.note);
+  const same = S.cart.find((x, n) => n !== i && x.key === key);
+  if (same) { same.qty = Math.min(MAX_QTY, same.qty + l.qty); S.cart.splice(i, 1); }
+  else S.cart[i] = { ...l, key, product, addons };
   renderCart();
 }
 
@@ -486,6 +543,8 @@ function renderCart() {
       <span class="lt" data-lt="${i}">${money(unitPrice(l) * l.qty)}</span>
       ${l.addons.length ? `<span class="addons">+ ${l.addons.map((a) => esc(a.name)).join(", ")}</span>` : ""}
       ${l.note ? `<span class="note">“${esc(l.note)}”</span>` : ""}
+      ${sizesOf(l.product).length ? `<span class="line-sizes" data-line="${i}">${sizesOf(l.product).map((x) =>
+        `<button class="size ${x.id === l.product.id ? "on" : ""}" data-size="${x.id}" aria-label="${esc(x.size_name)}">${esc(Sizes.short(x.size_name))}</button>`).join("")}</span>` : ""}
       <div class="qty">
         <button data-i="${i}" data-d="-1">−</button>
         <span class="qbox">
@@ -497,7 +556,8 @@ function renderCart() {
         <button class="rm" data-i="${i}" data-rm>Remove</button>
       </div>
     </div>`).join("");
-  $("cart").querySelectorAll("button").forEach((b) => (b.onclick = () => {
+  $("cart").querySelectorAll("[data-size]").forEach((b) => (b.onclick = () => changeSize(Number(b.parentNode.dataset.line), b.dataset.size)));
+  $("cart").querySelectorAll(".qty button").forEach((b) => (b.onclick = () => {
     const i = Number(b.dataset.i);
     if (b.hasAttribute("data-drop")) {
       return openQtyPop(b, S.cart[i].qty, (n) => { S.cart[i].qty = n; renderCart(); });

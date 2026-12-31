@@ -25,7 +25,7 @@
         <button type="button" class="btn" id="np-verify">Sign in</button>
       </div>
       <p id="np-status" role="status"></p>
-      <button type="button" class="btn primary" id="np-pay"><span lang="ar" dir="rtl">ادفع الآن</span><small>Pay now</small></button>`;
+      <button type="button" class="btn primary big" id="np-pay">Pay now · <span lang="ar">ادفع الآن</span></button>`;
     el("mp-mixed-box").after(box);
 
     // payment fills the screen, so there is nothing around it to touch by mistake
@@ -36,11 +36,9 @@
       #m-pay .modal-box > * { flex: none; }
       #m-pay .modal-actions { margin-top: auto; padding-top: 12px; }
       #mp-methods button { min-height: 52px; font-size: 16px; }
-      #m-pay #np-box { flex: 1 0 auto; display: flex; flex-direction: column; gap: 10px; margin: 4px 0 12px; text-align: center; }
+      #m-pay #np-box { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 12px; text-align: center; }
       #np-status { white-space: pre-line; overflow-wrap: anywhere; margin: 0; font-size: 17px; font-weight: 600; }
-      #np-status:empty { display: none; }
-      #np-pay { flex: 1 0 180px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-radius: 20px; font-size: 46px; font-weight: 700; line-height: 1.3; }
-      #np-pay small { font-size: 22px; font-weight: 600; }`;
+      #np-status:empty { display: none; }`;
     document.head.append(css);
 
     // cards first: Card, Cash + card, Cash

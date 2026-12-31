@@ -25,7 +25,25 @@ const RECEIPT_TYPES = {
   takeaway: "Takeaway · سفري", dine_in: "Dine-in · محلي", drive_thru: "Drive-thru · طلبات السيارة",
   pickup: "Pick-up · استلام", delivery: "Delivery · توصيل",
 };
-const RZ = "Asia/Riyadh";
+let RZ = "Asia/Riyadh"; // the shop's time zone, set after signing in (Profile.use in ui.js)
+
+// The receipt is in English and Arabic, or in the shop's language if that is French or Spanish.
+const RECEIPT_WORDS = {
+  fr: {
+    "Takeaway · سفري": "À emporter", "Dine-in · محلي": "Sur place", "Drive-thru · طلبات السيارة": "Service au volant", "Pick-up · استلام": "Retrait", "Delivery · توصيل": "Livraison",
+    "Tel · هاتف": "Tél.", "VAT No. · الرقم الضريبي": "N° de TVA", "Order": "Commande", "Date · التاريخ": "Date", "Invoice · الفاتورة": "Ticket", "Cashier · الكاشير": "Caissier",
+    "Customer · العميل": "Client", "Item prices before VAT · الأسعار قبل الضريبة": "Prix hors TVA", "Item prices include VAT · الأسعار شاملة الضريبة": "Prix TVA comprise",
+    "Before VAT · قبل الضريبة": "Total HT", "VAT % · الضريبة": "TVA %", "Total · الإجمالي": "Total", "Card · بطاقة": "Carte", "Cash · نقداً": "Espèces", "Change · الباقي": "Monnaie rendue",
+    "Thank you · شكراً لزيارتكم": "Merci de votre visite",
+  },
+  es: {
+    "Takeaway · سفري": "Para llevar", "Dine-in · محلي": "Para comer aquí", "Drive-thru · طلبات السيارة": "Autoservicio", "Pick-up · استلام": "Recogida", "Delivery · توصيل": "Entrega",
+    "Tel · هاتف": "Tel.", "VAT No. · الرقم الضريبي": "N.º de IVA", "Order": "Pedido", "Date · التاريخ": "Fecha", "Invoice · الفاتورة": "Recibo", "Cashier · الكاشير": "Cajero",
+    "Customer · العميل": "Cliente", "Item prices before VAT · الأسعار قبل الضريبة": "Precios sin IVA", "Item prices include VAT · الأسعار شاملة الضريبة": "Precios con IVA incluido",
+    "Before VAT · قبل الضريبة": "Base imponible", "VAT % · الضريبة": "IVA %", "Total · الإجمالي": "Total", "Card · بطاقة": "Tarjeta", "Cash · نقداً": "Efectivo", "Change · الباقي": "Cambio",
+    "Thank you · شكراً لزيارتكم": "Gracias por su visita",
+  },
+};
 
 // ZATCA QR for a simplified tax invoice: 5 tag-length-value fields, Base64
 function zatcaQrText(seller, vatNo, isoTime, total, vat) {
@@ -49,12 +67,13 @@ function qrSvg(text) {
 // lines: [{name, name_ar, qty, unit, addons:[name], note}]   unit = menu price incl. add-ons
 function receiptHtml({ biz, branch, cashier, order, lines }) {
   const e = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-  const m = (n) => Number(n || 0).toFixed(2);
+  const m = (n) => Number(n || 0).toFixed(curDec(biz.currency));
+  const w = (s) => RECEIPT_WORDS[biz.language]?.[s] || s;
   const r2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
   const t = receiptSettings(biz);
   const rate = biz.vat_enabled ? Number(biz.vat_rate) : 0;
   const hasVat = Number(order.vat_amount) > 0;
-  const taxInvoice = hasVat && !!biz.vat_number;
+  const taxInvoice = hasVat && !!biz.vat_number && biz.currency === "SAR"; // ZATCA is for Saudi shops only
   const before = t.vat_view === "excluded" && hasVat;
 
   // Item prices as the manager chose. Rounding is settled on the biggest line, so the lines always add up.
@@ -71,7 +90,7 @@ function receiptHtml({ biz, branch, cashier, order, lines }) {
   const when = new Date(order.created_at);
   const day = when.toLocaleDateString("en-CA", { timeZone: RZ });
   const date = day.split("-").reverse().join("/");
-  const time = when.toLocaleTimeString("en-US", { timeZone: RZ, hour: "2-digit", minute: "2-digit" });
+  const time = when.toLocaleTimeString(RECEIPT_WORDS[biz.language] ? "fr-FR" : "en-US", { timeZone: RZ, hour: "2-digit", minute: "2-digit" });
   const invoice = `${day.replace(/-/g, "")}-${String(branch?.id || "0000").slice(0, 4).toUpperCase()}-${order.order_no}`;
   const row = (a, b, cls = "") => `<tr class="${cls}"><td>${a}</td><td class="r">${b}</td></tr>`;
 
@@ -86,34 +105,34 @@ function receiptHtml({ biz, branch, cashier, order, lines }) {
     ${t.legal_name && t.legal_name !== biz.name && t.legal_name !== biz.name_ar ? `<div class="c" dir="auto">${e(t.legal_name)}</div>` : ""}
     ${t.show_branch && branch?.name ? `<div class="c" dir="auto">${e(branch.name)}</div>` : ""}
     ${t.show_address && branch?.address ? `<div class="c" dir="auto">${e(branch.address)}</div>` : ""}
-    ${t.show_phone && branch?.phone ? `<div class="c">Tel · هاتف <span dir="ltr">${e(branch.phone)}</span></div>` : ""}
-    ${biz.vat_number ? `<div class="c">VAT No. · الرقم الضريبي<br>${e(biz.vat_number)}</div>` : ""}
+    ${t.show_phone && branch?.phone ? `<div class="c">${w("Tel · هاتف")} <span dir="ltr">${e(branch.phone)}</span></div>` : ""}
+    ${biz.vat_number ? `<div class="c">${w("VAT No. · الرقم الضريبي")}<br>${e(biz.vat_number)}</div>` : ""}
     <hr>
     ${taxInvoice ? `<div class="c"><b>فاتورة ضريبية مبسطة</b><br>Simplified Tax Invoice</div>` : ""}
-    <div class="c big">Order #${e(order.order_no)}</div>
-    ${t.show_order_type ? `<div class="c">${e(RECEIPT_TYPES[order.order_type] || order.order_type)}</div>` : ""}
+    <div class="c big">${w("Order")} #${e(order.order_no)}</div>
+    ${t.show_order_type ? `<div class="c">${e(w(RECEIPT_TYPES[order.order_type] || order.order_type))}</div>` : ""}
     <table class="meta">
-      ${row("Date · التاريخ", `${date} ${time}`)}
-      ${row("Invoice · الفاتورة", e(invoice))}
-      ${t.show_cashier && cashier ? row("Cashier · الكاشير", e(cashier)) : ""}
-      ${t.show_customer && order.customer ? row("Customer · العميل", e(order.customer)) : ""}
+      ${row(w("Date · التاريخ"), `${date} ${time}`)}
+      ${row(w("Invoice · الفاتورة"), e(invoice))}
+      ${t.show_cashier && cashier ? row(w("Cashier · الكاشير"), e(cashier)) : ""}
+      ${t.show_customer && order.customer ? row(w("Customer · العميل"), e(order.customer)) : ""}
     </table>
     <hr>
     <table>${lines.map((l, i) => `<tr><td>${e(l.qty)} × ${e(l.name)}
       ${l.name_ar ? `<div class="sub" dir="rtl">${e(l.name_ar)}</div>` : ""}
       ${l.addons?.length ? `<div class="sub">+ ${l.addons.map(e).join(", ")}</div>` : ""}
       ${l.note ? `<div class="sub">“${e(l.note)}”</div>` : ""}</td><td class="r">${m(amounts[i])}</td></tr>`).join("")}</table>
-    ${hasVat ? `<div class="sub c">${before ? "Item prices before VAT · الأسعار قبل الضريبة" : "Item prices include VAT · الأسعار شاملة الضريبة"}</div>` : ""}
+    ${hasVat ? `<div class="sub c">${w(before ? "Item prices before VAT · الأسعار قبل الضريبة" : "Item prices include VAT · الأسعار شاملة الضريبة")}</div>` : ""}
     <hr>
     <table>
-      ${hasVat ? row("Before VAT · قبل الضريبة", m(order.subtotal)) + row(`VAT ${rate}% · الضريبة`, m(order.vat_amount)) : ""}
-      ${row("Total · الإجمالي", withCur(m(order.total), e(biz.currency)), "total")}
-      ${Number(order.card_amount) > 0 ? row("Card · بطاقة", m(order.card_amount)) : ""}
-      ${Number(order.cash_amount) > 0 ? row("Cash · نقداً", m(order.tendered || order.cash_amount)) : ""}
-      ${Number(order.change) > 0 ? row("Change · الباقي", m(order.change)) : ""}
+      ${hasVat ? row(w("Before VAT · قبل الضريبة"), m(order.subtotal)) + row(w("VAT % · الضريبة").replace("%", rate + "%"), m(order.vat_amount)) : ""}
+      ${row(w("Total · الإجمالي"), withCur(m(order.total), e(biz.currency)), "total")}
+      ${Number(order.card_amount) > 0 ? row(w("Card · بطاقة"), m(order.card_amount)) : ""}
+      ${Number(order.cash_amount) > 0 ? row(w("Cash · نقداً"), m(order.tendered || order.cash_amount)) : ""}
+      ${Number(order.change) > 0 ? row(w("Change · الباقي"), m(order.change)) : ""}
     </table>
     ${qr ? `<div class="qr">${qr}</div>` : ""}
-    ${t.footer ? `<hr><div class="c foot" dir="auto">${e(t.footer)}</div>` : ""}
+    ${t.footer ? `<hr><div class="c foot" dir="auto">${e(w(t.footer))}</div>` : ""}
   </div>`;
 }
 

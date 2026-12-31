@@ -14,7 +14,7 @@ const A = {
 // ---------- helpers ----------
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const money = (n) => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (n) => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: curDec(A.biz?.currency), maximumFractionDigits: curDec(A.biz?.currency) });
 const qty = (n) => Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 3 });
 const isOwner = () => A.member?.role === "owner";
 const isAcc = () => A.member?.role === "accountant";
@@ -26,7 +26,7 @@ const ROLE_VIEWS = {
 };
 const canSee = (v) => (ROLE_VIEWS[A.member?.role] || []).includes(v);
 const store = { set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
-// Days and times are always Saudi time (RZ, from receipt.js), like the database, whatever the computer's clock says.
+// Days and times are always the shop's time (RZ, from receipt.js), like the database, whatever the computer's clock says.
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: RZ }); // YYYY-MM-DD
 const addDays = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 const branchName = (id) => A.branches.find((b) => b.id === id)?.name || "—";
@@ -53,8 +53,8 @@ async function run(fn) {
 }
 
 function csvDownload(filename, rows) {
-  const csv = rows.map((r) => r.map((v) => {
-    const s = String(v ?? "");
+  const csv = rows.map((r, i) => r.map((v) => {
+    const s = String((i ? v : T(v)) ?? "");
     return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   }).join(",")).join("\n");
   const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }); // BOM so Excel shows Arabic
@@ -73,6 +73,7 @@ function printHtml(title, html) {
     th,td{border:1px solid #ccc;padding:8px;text-align:left}th{background:#f4f4f4}.r{text-align:right}h1{margin:0 0 4px}</style>
     </head><body>${html}<script>window.onload=()=>window.print()<\/script></body></html>`);
   w.document.close();
+  if (Lang.cur !== "en") Lang.apply(w.document.body);
 }
 
 // ---------- modal form ----------
@@ -259,6 +260,7 @@ async function boot() {
 
   await run(async () => {
     A.biz = await q(db.from("businesses").select("*").eq("id", m.business_id).single());
+    Profile.use(A.biz);
     await loadLookups();
   });
   $("gate").classList.add("hidden");
@@ -333,8 +335,16 @@ function readRange(prefix) {
   if (!$(prefix + "-to").value) $(prefix + "-to").value = t;
   return [$(prefix + "-from").value, $(prefix + "-to").value];
 }
-// date range in Saudi time -> ISO timestamps for filtering created_at
-const dayStartIso = (d) => new Date(d + "T00:00:00+03:00").toISOString();
+// date range in the shop's time -> ISO timestamps for filtering created_at
+const zoneOffset = (ms) => { // how far the shop's clock is ahead of UTC at that moment
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: RZ, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric",
+    hour: "numeric", minute: "numeric", second: "numeric" }).formatToParts(ms).map((x) => [x.type, Number(x.value)]));
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - ms;
+};
+const dayStartIso = (d) => { // twice, for the days when the clocks change
+  const t = Date.parse(d + "T00:00:00Z");
+  return new Date(t - zoneOffset(t - zoneOffset(t))).toISOString();
+};
 const dayEndIso = (d) => dayStartIso(addDays(d, 1));
 
 function table(columns, rows, { onRow, empty = "Nothing here yet." } = {}) {
@@ -448,7 +458,7 @@ VIEWS.orders = async () => {
     const total = rows.filter((r) => r.status === "paid").reduce((s, r) => s + Number(r.total), 0);
     $("o-body").innerHTML = `<p class="muted small">${rows.length} orders · paid total ${withCur(money(total), A.biz.currency)}</p>` + table([
       { label: "#", get: (r) => r.order_no },
-      { label: "Time", get: (r) => new Date(r.created_at).toLocaleString([], { timeZone: RZ }) },
+      { label: "Time", get: (r) => new Date(r.created_at).toLocaleString(Lang.locale(), { timeZone: RZ }) },
       { label: "Branch", get: (r) => branchName(r.branch_id) },
       { label: "Type", get: (r) => ORDER_TYPES[r.order_type] || r.order_type },
       { label: "Customer", get: (r) => r.customers ? (r.customers.name || r.customers.phone) : "" },
@@ -457,7 +467,7 @@ VIEWS.orders = async () => {
       { label: "Total", num: true, get: (r) => money(r.total) },
     ], rows, { onRow: true, empty: "No orders in this period." }) + (unpaid.length ? `<div class="sub-h">Declined cards, not paid</div>
       <p class="muted small">The card was not charged and there is no order, so these are not in the sales.</p>` + table([
-      { label: "Time", get: (d) => new Date(d.created_at).toLocaleString([], { timeZone: RZ }) },
+      { label: "Time", get: (d) => new Date(d.created_at).toLocaleString(Lang.locale(), { timeZone: RZ }) },
       { label: "Branch", get: (d) => branchName(d.branch_id) },
       { label: "Items", get: (d) => d.items.map((x) => `${qty(x.qty)} × ${x.name}`).join(", ") },
       { label: "Status", html: () => pill("Declined", "bad") },
@@ -484,7 +494,7 @@ VIEWS.orders = async () => {
   });
   $("o-export").onclick = () => csvDownload(`orders-${today()}.csv`, [
     ["Order no", "Date", "Branch", "Type", "Customer", "Phone", "Payment", "Status", "What changed", "Subtotal", "VAT", "Total", "Cash", "Card"],
-    ...rows.map((r) => [r.order_no, new Date(r.created_at).toLocaleString([], { timeZone: RZ }), branchName(r.branch_id), ORDER_TYPES[r.order_type] || r.order_type,
+    ...rows.map((r) => [r.order_no, new Date(r.created_at).toLocaleString(Lang.locale(), { timeZone: RZ }), branchName(r.branch_id), ORDER_TYPES[r.order_type] || r.order_type,
       r.customers?.name || "", r.customers?.phone || "", r.payment_method, orderStatus(r)[0], r.why, r.subtotal, r.vat_amount, r.total, r.cash_amount, r.card_amount]),
   ]);
   load();
@@ -508,13 +518,13 @@ async function orderDetail(o) {
   const who = (id) => { const m = staff.find((x) => x.user_id === id); return m?.full_name || m?.email || "Former staff"; };
   const signed = (n) => (n > 0 ? "+" : "−") + money(Math.abs(n));
   const changesHtml = changes.map((c) => `<div class="panel" style="margin-top:8px">
-      <div class="muted small">${new Date(c.created_at).toLocaleString([], { timeZone: RZ })} · ${esc(who(c.created_by))}</div>
+      <div class="muted small">${new Date(c.created_at).toLocaleString(Lang.locale(), { timeZone: RZ })} · ${esc(who(c.created_by))}</div>
       ${c.returned.map((x) => `<div>− Removed ${qty(x.qty)} × ${esc(x.name)} (${money(x.amount)})</div>`).join("")}
       ${c.added.map((x) => `<div>＋ Added ${qty(x.qty)} × ${esc(x.name)} (${money(x.amount)})</div>`).join("")}
       ${c.reason ? `<div>Reason: <b>${esc(c.reason)}</b> · ${c.was_made ? "already made, counted as waste" : "not made, back to stock"}</div>` : ""}
       <div>Total ${money(c.old_total)} → <b>${money(c.new_total)}</b>${Number(c.cash_change) ? ` · cash ${signed(Number(c.cash_change))}` : ""}${Number(c.card_change) ? ` · card ${signed(Number(c.card_change))}` : ""}</div></div>`).join("");
   const html = `
-    <p class="muted">${esc(branchName(o.branch_id))} · ${esc(ORDER_TYPES[o.order_type] || o.order_type)} · ${new Date(o.created_at).toLocaleString([], { timeZone: RZ })}</p>
+    <p class="muted">${esc(branchName(o.branch_id))} · ${esc(T(ORDER_TYPES[o.order_type] || o.order_type))} · ${new Date(o.created_at).toLocaleString(Lang.locale(), { timeZone: RZ })}</p>
     <table class="detail-lines">${lines.map((l) => `<tr><td>${qty(l.qty)} × ${esc(l.name)}
       ${l.order_line_addons.length ? `<div class="muted small">+ ${l.order_line_addons.map((a) => esc(a.name)).join(", ")}</div>` : ""}
       ${l.note ? `<div class="muted small">“${esc(l.note)}”</div>` : ""}</td><td class="r">${money(l.line_total)}</td></tr>`).join("")}
@@ -523,17 +533,17 @@ async function orderDetail(o) {
       <tr><td><b>Total</b></td><td class="r"><b>${withCur(money(o.total), A.biz.currency)}</b></td></tr>
       <tr><td>Paid by ${esc(PAY[o.payment_method] || o.payment_method)}</td><td class="r">cash ${money(o.cash_amount)} · card ${money(o.card_amount)}</td></tr>
     </table>
-    <p>${orderPill(o)} ${o.status === "void" && o.voided_at ? new Date(o.voided_at).toLocaleString([], { timeZone: RZ }) : ""}</p>
+    <p>${orderPill(o)} ${o.status === "void" && o.voided_at ? new Date(o.voided_at).toLocaleString(Lang.locale(), { timeZone: RZ }) : ""}</p>
     ${o.status === "paid" && lines.length ? `<button type="button" class="btn" id="o-print">Print receipt · طباعة الفاتورة</button>` : ""}
     ${refund ? `<div class="sub-h">${refund.status === "done" ? "Full refund" : "Refund not finished"}</div><div class="panel">
-      <div>${new Date(refund.created_at).toLocaleString([], { timeZone: RZ })} · cash ${money(refund.cash_amount)} · card ${money(refund.card_amount)}</div>
+      <div>${new Date(refund.created_at).toLocaleString(Lang.locale(), { timeZone: RZ })} · cash ${money(refund.cash_amount)} · card ${money(refund.card_amount)}</div>
       <div>Reason: <b>${esc(refund.reason)}</b> · ${refund.was_made ? "already made, counted as waste" : "not made, back to stock"}</div>
       <div>Cashier: <b>${esc(who(refund.requested_by))}</b>, acknowledged the refund policy</div>
       <div>Approved with the PIN of <b>${esc(who(refund.approved_by))}</b></div>
       ${refund.checked_by ? `<div>Checked in NearPay by <b>${esc(who(refund.checked_by))}</b></div>` : ""}
       ${refund.status !== "done" ? `<p class="small">Look for it in the NearPay dashboard, payment ID <span style="overflow-wrap:anywhere">${esc(refund.payment_id || "")}</span>. Then settle it on the cashier's device: Orders, this order.</p>` : ""}</div>` : ""}
     ${declines.length ? `<div class="sub-h">Declined cards before it was paid</div>${declines.map((d) =>
-      `<div>${new Date(d.created_at).toLocaleString([], { timeZone: RZ })} · ${money(d.amount)} not charged</div>`).join("")}` : ""}
+      `<div>${new Date(d.created_at).toLocaleString(Lang.locale(), { timeZone: RZ })} · ${money(d.amount)} not charged</div>`).join("")}` : ""}
     ${changes.length ? `<div class="sub-h">Changes to this order</div>${changesHtml}` : ""}`;
   openModal({
     title: `Order #${o.order_no}`, html,
@@ -570,7 +580,7 @@ VIEWS.sessions = async () => {
     <div class="filters">${branchSelect("ss-branch")}${rangeControls("ss")}</div>
     <div id="ss-body"></div>`;
   let rows = [];
-  const when = (d) => new Date(d).toLocaleString([], { timeZone: RZ, dateStyle: "medium", timeStyle: "short" });
+  const when = (d) => new Date(d).toLocaleString(Lang.locale(), { timeZone: RZ, dateStyle: "medium", timeStyle: "short" });
   const diff = (r) => r.difference == null ? "" : Number(r.difference) === 0 ? pill("Exact", "ok")
     : pill(`${Number(r.difference) > 0 ? "+" : "−"}${money(Math.abs(r.difference))} ${Number(r.difference) > 0 ? "over" : "short"}`, Number(r.difference) > 0 ? "warn" : "bad");
   const load = () => run(async () => {
@@ -800,7 +810,7 @@ async function itemHistory(item, branch) {
   openModal({
     title: `${item.name} — history`, wide: true, hideSave: true,
     html: `<p class="muted">${esc(branchName(branch))} · last 100 movements</p>` + table([
-      { label: "When", get: (r) => new Date(r.created_at).toLocaleString([], { timeZone: RZ }) },
+      { label: "When", get: (r) => new Date(r.created_at).toLocaleString(Lang.locale(), { timeZone: RZ }) },
       { label: "Reason", get: (r) => R[r.reason] || r.reason },
       { label: "Change", num: true, html: (r) => `<b style="color:${r.qty_change < 0 ? "var(--danger)" : "var(--ok)"}">${r.qty_change > 0 ? "+" : ""}${qty(r.qty_change)}</b> ${esc(item.unit)}` },
     ], mv, { empty: "No movements yet." }),
@@ -1068,7 +1078,7 @@ VIEWS.staff = async () => {
   $("s-inv").innerHTML = table([
     { label: "Email", get: (r) => r.email }, { label: "Name", get: (r) => r.full_name || "" },
     { label: "Role", get: (r) => roleLabel[r.role] }, { label: "Branch", get: (r) => r.branch_id ? branchName(r.branch_id) : "All branches" },
-    { label: "Added", get: (r) => new Date(r.created_at).toLocaleDateString([], { timeZone: RZ }) },
+    { label: "Added", get: (r) => new Date(r.created_at).toLocaleDateString(Lang.locale(), { timeZone: RZ }) },
     { label: "", act: true, html: (r) => `<button class="btn ghost" data-rm="${r.id}">Remove</button>` },
   ], invites, { empty: "No pending invitations." });
 
@@ -1117,6 +1127,7 @@ function staffForm(m = null) {
 // =====================================================================
 VIEWS.settings = async () => {
   const b = A.biz = await q(db.from("businesses").select("*").eq("id", A.biz.id).single());
+  const profile = "language" in b; // 13_business_profile.sql has been run
   $("main").innerHTML = `<div class="page-head"><h1>Business settings</h1></div>
     <div class="panel" style="max-width:720px">
       <form id="set-form" class="fgrid">
@@ -1125,24 +1136,30 @@ VIEWS.settings = async () => {
           { key: "name_ar", label: "Arabic name", value: b.name_ar, dir: "rtl" },
           { key: "business_type", label: "Business type", type: "select", value: b.business_type, options: [
             ["restaurant", "Restaurant"], ["coffee_shop", "Coffee shop"], ["drive_thru", "Drive-through window"], ["dine_in", "Dine-in"], ["convenience_store", "Convenience store"], ["other", "Other"]] },
-          { key: "currency", label: "Currency", value: b.currency, required: true },
-          { key: "vat_enabled", label: "Charge VAT", type: "checkbox", value: b.vat_enabled },
+          { key: "language", label: "Language", type: "select", value: b.language || "en", options: Profile.languages },
+          { key: "currency", label: "Currency", type: "select", value: b.currency, options: Profile.currencies(b.currency) },
+          { key: "time_zone", label: "Time zone", type: "select", value: b.time_zone || "Asia/Riyadh", options: Profile.zones(b.time_zone), full: true },
+          { key: "vat_enabled", label: "Do you charge VAT or tax?", type: "checkbox", value: b.vat_enabled, full: true },
           { key: "vat_rate", label: "VAT rate %", type: "number", step: "0.01", value: b.vat_rate },
           { key: "vat_mode", label: "Menu prices are", type: "select", value: b.vat_mode, options: [["inclusive", "VAT included"], ["exclusive", "VAT added on top"]] },
           { key: "vat_number", label: "VAT registration no. (on receipts)", value: b.vat_number },
-        ].map(fieldHtml).join("")}
+        ].filter((f) => profile || !["language", "time_zone"].includes(f.key)).map(fieldHtml).join("")}
+        ${profile ? `<p class="muted small full">Staff can also choose their own language on the sign-in page.</p>` : `<p class="muted small full">Run 13_business_profile.sql in Supabase first.</p>`}
         <p class="muted small full">VAT changes apply to new orders only. Past orders keep the VAT they were sold with.</p>
+        <p class="muted small full">Changing the currency changes only its sign. It does not convert your prices or past orders.</p>
         <div class="full"><button class="btn primary" type="submit">Save settings</button></div>
       </form>
     </div>`;
   $("set-form").onsubmit = (e) => { e.preventDefault(); run(async () => {
     await q(db.from("businesses").update({
       name: val("name"), name_ar: val("name_ar"), business_type: val("business_type"), currency: val("currency"),
+      ...(profile ? { language: val("language"), time_zone: val("time_zone") } : {}),
       vat_enabled: val("vat_enabled"), vat_rate: val("vat_rate") ?? 0, vat_mode: val("vat_mode"), vat_number: val("vat_number"),
     }).eq("id", A.biz.id));
+    if (profile && val("language") !== (b.language || "en")) try { localStorage.removeItem("pos_lang_pick"); } catch {} // a new shop language shows here too
     toast("Settings saved");
     A.biz = await q(db.from("businesses").select("*").eq("id", A.biz.id).single());
-    $("side-biz").textContent = A.biz.name;
+    location.reload(); // the whole portal in the new language, currency and time
   }); };
 };
 

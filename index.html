@@ -11,6 +11,7 @@
   <meta name="theme-color" content="#c2410c" />
   <link rel="icon" type="image/png" href="/icon-192.png" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
+  <script src="i18n.js"></script>
   <script src="ui.js"></script>
 </head>
 <body>
@@ -30,8 +31,11 @@
           </div>
         </div>
         <label id="store-box">Store ID · رقم المتجر <input id="auth-store" inputmode="numeric" maxlength="6" placeholder="6 digits" autocomplete="off" required /></label>
-        <label>Email <input type="email" id="auth-email" required autocomplete="username" /></label>
-        <label>Password <input type="password" id="auth-password" required minlength="6" autocomplete="current-password" /></label>
+        <label>Email <input type="email" id="auth-email" required autocomplete="username" autocapitalize="none" spellcheck="false" /></label>
+        <label for="auth-password">Password</label>
+        <div class="pw"><input type="password" id="auth-password" required minlength="6" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" />
+          <button type="button" id="pw-eye" aria-label="Show password" title="Show password" aria-pressed="false"></button></div>
+        <p class="caps hidden" id="caps" role="status">⇪ <span>Caps Lock is on: letters are typed in CAPITALS</span></p>
         <button class="btn primary block" type="submit" id="auth-submit">Sign in</button>
       </form>
       <p class="muted small">
@@ -43,6 +47,7 @@
       <button type="button" class="btn ghost small js-theme">🌙 Dark</button>
       <button type="button" class="btn ghost small hidden js-install">⬇ Install app</button>
       <p class="error" id="auth-error"></p>
+      <div class="langs js-langs"></div>
     </div>
   </section>
 
@@ -58,6 +63,7 @@
       <p class="error" id="nolink-error" role="alert"></p>
       <p class="small"><a href="#" id="nolink-new">I own a business and want to set it up</a></p>
       <p class="small"><a href="#" class="js-logout">Sign out and use another email</a></p>
+      <div class="langs js-langs"></div>
     </div>
   </section>
 
@@ -79,9 +85,12 @@
           </select>
         </label>
         <label>Main branch name <input id="s-branch" value="Main branch" required /></label>
-        <label class="check"><input type="checkbox" id="s-vat" checked /> Charge VAT</label>
-        <label>VAT rate % <input id="s-vat-rate" type="number" step="0.01" min="0" max="100" value="15" /></label>
-        <label>Menu prices are
+        <label>Language <select id="s-lang"></select></label>
+        <label>Currency <select id="s-currency" required></select></label>
+        <label class="span-2">Time zone <select id="s-zone" required></select></label>
+        <label class="check span-2"><input type="checkbox" id="s-vat" /> Do you charge VAT or tax?</label>
+        <label class="js-vat hidden">VAT rate % <input id="s-vat-rate" type="number" step="0.01" min="0.01" max="100" /></label>
+        <label class="js-vat hidden">Menu prices are
           <select id="s-vat-mode">
             <option value="inclusive">VAT included</option>
             <option value="exclusive">VAT added on top</option>
@@ -113,7 +122,7 @@
       <form id="shift-form">
         <label id="shift-shop-box" class="hidden">Shop · المحل <select id="shift-shop"></select></label>
         <label>Branch <select id="shift-branch"></select></label>
-        <label>Count the cash in the drawer now (⃁) <input id="shift-cash" type="number" step="0.01" min="0" placeholder="0.00" required /></label>
+        <label><span>Count the cash in the drawer now (<span class="js-cur">⃁</span>)</span> <input id="shift-cash" type="number" step="0.01" min="0" placeholder="0.00" required /></label>
         <button class="btn primary block" type="submit">Start selling</button>
       </form>
       <p class="small"><a href="admin.html" class="hidden js-admin">Management portal</a> &nbsp; <a href="#" class="js-logout">Sign out</a></p>
@@ -158,7 +167,7 @@
         </div>
         <div class="totals">
           <div><span>Subtotal</span><span id="t-sub">0.00</span></div>
-          <div><span id="t-vat-label">VAT</span><span id="t-vat">0.00</span></div>
+          <div id="t-vat-row"><span id="t-vat-label">VAT</span><span id="t-vat">0.00</span></div>
           <div class="grand"><span>Total</span><span id="t-total">0.00</span></div>
         </div>
         <div class="cart-actions">
@@ -251,7 +260,7 @@
       <h2>End session</h2>
       <p class="muted small" id="mc-info"></p>
       <form id="mc-form">
-        <label>Count all the cash in the drawer now (⃁) <input id="mc-cash" type="number" step="0.01" min="0" required /></label>
+        <label><span>Count all the cash in the drawer now (<span class="js-cur">⃁</span>)</span> <input id="mc-cash" type="number" step="0.01" min="0" required /></label>
         <label>Notes <input id="mc-notes" /></label>
         <div class="modal-actions">
           <button type="button" class="btn ghost" data-close>Cancel</button>

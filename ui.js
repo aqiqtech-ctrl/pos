@@ -6,8 +6,43 @@
 // The sign (U+20C1) goes to the left of the number. Its font is in /fonts, because most devices don't have it yet.
 // The \u2066 and \u2069 marks keep that order inside Arabic text. Other currencies keep their code: "10.00 USD".
 const RIYAL = "\u20C1";
-const curSign = (code) => (code === "SAR" ? RIYAL : code);
-const withCur = (text, code) => (code === "SAR" ? `\u2066${RIYAL}\u00A0${text}\u2069` : `${text} ${code}`);
+const CUR_SIGNS = { SAR: RIYAL, MAD: "DH", TND: "DT", DZD: "DA" }; // what people write there; the others keep their code
+const curSign = (code) => CUR_SIGNS[code] || code;
+const withCur = (text, code) => (code === "SAR" ? `\u2066${RIYAL}\u00A0${text}\u2069` : `${text}\u00A0${curSign(code)}`);
+// these currencies are written with 3 decimals (12.500 DT)
+const curDec = (code) => (["TND", "KWD", "BHD", "OMR", "JOD", "LYD"].includes(code) ? 3 : 2);
+
+// ---------- business profile: currencies and time zones ----------
+// [currency, country, time zone]. Arab and North African countries for now; to add one, add a line.
+const COUNTRIES = [
+  ["SAR", "SA", "Asia/Riyadh"], ["MAD", "MA", "Africa/Casablanca"], ["EGP", "EG", "Africa/Cairo"], ["TND", "TN", "Africa/Tunis"],
+  ["DZD", "DZ", "Africa/Algiers"], ["LYD", "LY", "Africa/Tripoli"], ["MRU", "MR", "Africa/Nouakchott"], ["SDG", "SD", "Africa/Khartoum"],
+  ["AED", "AE", "Asia/Dubai"], ["KWD", "KW", "Asia/Kuwait"], ["QAR", "QA", "Asia/Qatar"], ["BHD", "BH", "Asia/Bahrain"], ["OMR", "OM", "Asia/Muscat"],
+  ["JOD", "JO", "Asia/Amman"], ["IQD", "IQ", "Asia/Baghdad"], ["LBP", "LB", "Asia/Beirut"], ["SYP", "SY", "Asia/Damascus"], ["YER", "YE", "Asia/Aden"],
+  ["SOS", "SO", "Africa/Mogadishu"], ["DJF", "DJ", "Africa/Djibouti"], ["KMF", "KM", "Indian/Comoro"],
+];
+const Profile = {
+  name(type, code) { // the browser knows these names in every language
+    try { const n = new Intl.DisplayNames([Lang.cur], { type }).of(code); return n[0].toUpperCase() + n.slice(1); } catch { return code; }
+  },
+  languages: [["en", "English"], ["es", "Español"], ["fr", "Français"], ["ar", "العربية"]],
+  currencies(current) {
+    const list = COUNTRIES.map(([c]) => [c, `${Profile.name("currency", c)} (${curSign(c)})`]);
+    return !current || list.some(([c]) => c === current) ? list : [[current, current], ...list];
+  },
+  zones(current) {
+    const list = COUNTRIES.map(([, c, z]) => [z, Profile.name("region", c)]);
+    return !current || list.some(([z]) => z === current) ? list : [[current, current], ...list];
+  },
+  zoneOf: (currency) => COUNTRIES.find(([c]) => c === currency)?.[2],
+  // after signing in: the shop's time zone, and its language unless this person tapped a flag on this device
+  use(biz) {
+    RZ = biz.time_zone || "Asia/Riyadh";
+    let pick = null;
+    try { pick = localStorage.getItem("pos_lang_pick"); } catch {}
+    Lang.set(pick || biz.language || "en");
+  },
+};
 
 // ---------- dark mode (remembered on each device) ----------
 const Theme = {
@@ -50,7 +85,7 @@ const Shop = {
 // ---------- sizes: products that share a size_group are one item in several sizes ----------
 const Sizes = {
   AR: { small: "صغير", medium: "وسط", large: "كبير" },
-  short: (s) => ({ small: "S", medium: "M", large: "L" }[String(s).toLowerCase()] || s),
+  short: (s) => ({ small: "S", medium: "M", large: "L", petit: "P", moyen: "M", grand: "G", "pequeño": "P", mediano: "M", grande: "G" }[String(s).toLowerCase()] || s),
   // "Latte (Small)" -> "Latte"
   base(name, size) {
     const end = ` (${size})`;

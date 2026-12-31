@@ -32,7 +32,7 @@ const S = {
 // ---------- tiny helpers ----------
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const money = (n) => Number(n || 0).toFixed(2);
+const money = (n) => Number(n || 0).toFixed(curDec(S.biz?.currency));
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 
 function show(view) {
@@ -102,6 +102,29 @@ $("auth-toggle").onclick = (e) => {
   $("auth-error").textContent = "";
 };
 
+// ---------- the eye in the password box, and Caps Lock ----------
+const EYE = (off) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>${off ? '<path d="M3 3l18 18"/>' : ""}</svg>`;
+function showPassword(on) {
+  const box = $("auth-password"), eye = $("pw-eye"), at = box.selectionStart;
+  box.type = on ? "text" : "password";
+  eye.innerHTML = EYE(on);
+  eye.setAttribute("aria-pressed", on);
+  for (const a of ["aria-label", "title"]) eye.setAttribute(a, on ? "Hide password" : "Show password");
+  if (document.activeElement === box) try { box.setSelectionRange(at, at); } catch {}
+}
+$("pw-eye").onpointerdown = (e) => e.preventDefault(); // the keyboard stays open on a phone
+$("pw-eye").onclick = () => showPassword($("auth-password").type === "password");
+showPassword(false);
+// browsers tell us about Caps Lock only when a key or the mouse is used
+const caps = (e) => {
+  if (!e.getModifierState || $("view-auth").classList.contains("hidden")) return;
+  const on = e.getModifierState("CapsLock");
+  $("caps").classList.toggle("hidden", !on);
+  $("auth-password").classList.toggle("caps-on", on);
+};
+["keydown", "keyup", "mousedown"].forEach((k) => document.addEventListener(k, caps));
+
 // Store ID: says which store to open. The database lists only the stores this person may open.
 let typedShop = null;
 $("auth-store").value = store.get("pos_store_no") || "";
@@ -128,6 +151,7 @@ $("auth-form").onsubmit = async (e) => {
   $("auth-error").textContent = "";
   const email = $("auth-email").value.trim();
   const password = $("auth-password").value;
+  showPassword(false); // never left on the screen for the next person
   const btn = $("auth-submit");
   btn.disabled = true;
   try {
@@ -210,6 +234,8 @@ async function boot() {
     db.from("branches").select("*").eq("business_id", S.member.business_id).eq("is_active", true).order("is_main", { ascending: false }),
   ]);
   S.biz = biz;
+  Profile.use(biz);
+  document.querySelectorAll(".js-cur").forEach((x) => (x.textContent = curSign(biz.currency)));
   // a cashier assigned to one branch only sees that branch
   S.branches = (branches || []).filter((b) => !active.branch_id || b.id === active.branch_id);
 
@@ -240,10 +266,32 @@ $("nolink-check").onclick = async (e) => {
     if (!$("view-nolink").classList.contains("hidden")) $("nolink-error").textContent = "Not added yet. Check that the email in Staff is spelled exactly like the one above.";
   } finally { btn.disabled = false; }
 };
-$("nolink-new").onclick = (e) => { e.preventDefault(); show("view-setup"); };
+$("nolink-new").onclick = (e) => { e.preventDefault(); drawSetup(); show("view-setup"); };
 $("setup-back").onclick = (e) => { e.preventDefault(); show("view-nolink"); };
 
 // ---------- create business ----------
+const optionsHtml = (list, on) => list.map(([v, l]) => `<option value="${esc(v)}" ${v === on ? "selected" : ""}>${esc(l)}</option>`).join("");
+// language, currency and time zone; names are shown in the chosen language
+function drawSetup() {
+  if ($("s-branch").value === "Main branch") $("s-branch").value = T("Main branch");
+  const cur = $("s-currency").value, zone = $("s-zone").value;
+  const choose = [["", T("Choose…")]];
+  $("s-lang").innerHTML = optionsHtml(Profile.languages, Lang.cur);
+  $("s-currency").innerHTML = optionsHtml([...choose, ...Profile.currencies()], cur);
+  $("s-zone").innerHTML = optionsHtml([...choose, ...Profile.zones()], zone);
+}
+$("s-lang").onchange = (e) => {
+  const old = T("Main branch");
+  Lang.set(e.target.value);
+  if ($("s-branch").value === old) $("s-branch").value = T("Main branch");
+  drawSetup();
+};
+$("s-currency").onchange = (e) => { $("s-zone").value = Profile.zoneOf(e.target.value) || ""; };
+$("s-vat").onchange = () => {
+  const on = $("s-vat").checked;
+  document.querySelectorAll(".js-vat").forEach((x) => x.classList.toggle("hidden", !on));
+  $("s-vat-rate").required = on;
+};
 $("setup-form").onsubmit = async (e) => {
   e.preventDefault();
   $("setup-error").textContent = "";
@@ -256,11 +304,14 @@ $("setup-form").onsubmit = async (e) => {
       p_business_type: $("s-type").value,
       p_main_branch: $("s-branch").value.trim(),
       p_vat_enabled: $("s-vat").checked,
-      p_vat_rate: Number($("s-vat-rate").value || 0),
+      p_vat_rate: $("s-vat").checked ? Number($("s-vat-rate").value || 0) : 0,
       p_vat_mode: $("s-vat-mode").value,
       p_owner_name: $("s-owner").value.trim() || null,
     });
     if (error) throw error;
+    const { data: saved, error: e1 } = await db.from("businesses")
+      .update({ language: $("s-lang").value, currency: $("s-currency").value, time_zone: $("s-zone").value }).eq("id", bizId).select("id");
+    if (e1 || !saved.length) alert(T("The business was created, but its language, currency and time zone were not saved. Set them in Management → Business settings before you sell."));
     if ($("s-sample").checked) {
       const { error: e2 } = await db.rpc("load_sample_menu", { p_business_id: bizId });
       if (e2) toast("Business created, but the sample menu failed: " + errText(e2), "warn");
@@ -297,7 +348,7 @@ async function startPos() {
   $("tb-biz").textContent = S.biz.name;
   $("tb-branch").textContent = S.branch?.name || "";
   $("tb-cashier").textContent = (S.member.full_name || S.user.email) + " · session since " +
-    new Date(S.shift.opened_at).toLocaleTimeString([], { timeZone: RZ, hour: "2-digit", minute: "2-digit" });
+    new Date(S.shift.opened_at).toLocaleTimeString(Lang.locale(), { timeZone: RZ, hour: "2-digit", minute: "2-digit" });
   renderOrderTypes();
   await loadMenu();
   await refreshLowStock(false);
@@ -597,6 +648,7 @@ function renderCart() {
 function renderTotals() {
   const t = calcTotals();
   const vatOn = S.biz.vat_enabled && Number(S.biz.vat_rate) > 0;
+  $("t-vat-row").classList.toggle("hidden", !vatOn);
   $("t-vat-label").textContent = vatOn
     ? `VAT ${Number(S.biz.vat_rate)}% ${S.biz.vat_mode === "inclusive" ? "(included)" : ""}` : "VAT";
   $("t-sub").textContent = money(t.sub);
@@ -735,7 +787,7 @@ $("btn-close-shift").onclick = () => {
   openEndSession();
 };
 function openEndSession() {
-  $("mc-info").textContent = `Started ${new Date(S.shift.opened_at).toLocaleString([], { timeZone: RZ, dateStyle: "medium", timeStyle: "short" })} with ${withCur(money(S.shift.opening_cash), S.biz.currency)} in the drawer.`;
+  $("mc-info").textContent = `Started ${new Date(S.shift.opened_at).toLocaleString(Lang.locale(), { timeZone: RZ, dateStyle: "medium", timeStyle: "short" })} with ${withCur(money(S.shift.opening_cash), S.biz.currency)} in the drawer.`;
   $("mc-info").classList.remove("hidden");
   $("mc-form").classList.remove("hidden");
   $("mc-result").classList.add("hidden");
@@ -760,7 +812,7 @@ $("mc-form").onsubmit = async (e) => {
   $("mc-form").classList.add("hidden");
   $("mc-result").classList.remove("hidden");
   $("mc-result").innerHTML = !isBoss() ? `
-    <p>Session ended at ${new Date().toLocaleTimeString([], { timeZone: RZ, hour: "2-digit", minute: "2-digit" })}.</p>
+    <p>Session ended at ${new Date().toLocaleTimeString(Lang.locale(), { timeZone: RZ, hour: "2-digit", minute: "2-digit" })}.</p>
     <div class="summary-row"><span>Cash you counted</span><b>${withCur(money(data.closing_cash), cur)}</b></div>
     <div class="modal-actions"><button class="btn primary" id="mc-done">Done</button></div>` : `
     <div class="summary-row"><span>Orders</span><b>${data.orders}</b></div>

@@ -350,3 +350,28 @@ a.btn { text-decoration: none; display: inline-block; }
 .policy p { margin: 6px 0 10px; }
 .policy .check { font-weight: 700; }
 #rf-pin { text-align: center; font-size: 24px; letter-spacing: 8px; }
+
+/* ---------- languages ---------- */
+.langs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.langs button { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 9px 2px; font: inherit; font-size: 13px; line-height: 1.2; color: var(--ink); background: none; border: 1.5px solid transparent; border-radius: 10px; cursor: pointer; }
+.langs button.on { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.langs button:focus-visible { outline: 2px solid var(--accent); }
+.langs button[disabled] { cursor: default; }
+.langs button[disabled] img { opacity: .5; }
+.langs img { border-radius: 4px; box-shadow: 0 0 0 1px rgba(0,0,0,.14); }
+/* Arabic helper texts of the English screens: not needed once the page itself is translated */
+html:not(:lang(en)) :is(#view-nolink, .policy) [dir=rtl], html:not(:lang(en)) .reasons br, html:not(:lang(en)) .reasons .ar { display: none; }
+/* Arabic: same layout, but each sentence reads from the right so its full stop lands in the right place */
+html:lang(ar) :is(p, h1, h2, h3, button, option, .toast, .muted, .error, label > span, td, th) { unicode-bidi: plaintext; }
+
+/* ---------- password: show it, and Caps Lock ---------- */
+.pw { position: relative; margin-bottom: 12px; }
+label[for=auth-password] { margin-bottom: 6px; }
+.pw input { padding-right: 52px; }
+.pw input::-ms-reveal { display: none; }
+.pw button { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 10px; background: none; color: var(--muted); cursor: pointer; }
+.pw button:focus-visible { outline: 2px solid var(--accent); }
+.pw button svg { width: 22px; height: 22px; }
+.pw button[aria-pressed=true] { color: var(--accent); }
+.caps { margin: -4px 0 12px; padding: 9px 12px; border: 2px solid var(--warn); border-radius: 10px; background: var(--warn-soft); font-size: 14px; font-weight: 700; }
+.caps-on { border-color: var(--warn) !important; box-shadow: 0 0 0 3px var(--warn-soft); }

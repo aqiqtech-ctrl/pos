@@ -716,7 +716,7 @@ const Lang = {
 
   // ---------- the page ----------
   // names typed by the shop, and printed receipts
-  SKIP: ".rcpt, #receipt, script, style, svg, textarea, datalist, .product .n, .product .ar, .size, .old-line .ar, .cat-h, #tb-biz, #tb-branch, #side-biz, #shift-biz, .js-email, .langs",
+  SKIP: ".rcpt, #receipt, script, style, svg, textarea, datalist, .product .n, .product .ar, .size, .old-line .ar, .cat-h, #tb-biz, #tb-branch, #side-biz, #cats [data-cat]:not([data-cat=all]), #shift-biz, .js-email, .langs",
   was: new WeakMap(), // text or element -> its English, to change language without reloading
   put(owner, k, value, set) {
     const seen = Lang.was.get(owner) || {};

@@ -81,7 +81,7 @@ class CardPayments(
         whenStarted {
             if (terminal != null) return@whenStarted purchase(id, amount)
             val userId = saved.getString(USER, null)
-                ?: return@whenStarted login("Sign in once with the email assigned to the NearPay test terminal.")
+                ?: return@whenStarted login("Sign in once with the email assigned to this shop's ${if (BuildConfig.CARD_LIVE) "" else "sandbox "}terminal in NearPay.")
             info("Connecting to NearPay…")
             thread {
                 try {

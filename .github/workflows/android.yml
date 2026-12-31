@@ -1,4 +1,4 @@
-# Builds "Aqiq POS Test" (NearPay sandbox). The live app (real money) is not built here yet.
+# Builds "Aqiq POS Test" (NearPay sandbox) and "Aqiq POS" (live: every card tap charges real money).
 # Download it from the run page, under Artifacts.
 name: Android app
 
@@ -36,18 +36,27 @@ jobs:
         env:
           NEARPAY_MAVEN_TOKEN: ${{ secrets.NEARPAY_MAVEN_TOKEN }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-        run: ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.keystore" gradle --no-daemon :app:assembleSandboxRelease
+        run: ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.keystore" gradle --no-daemon :app:assembleSandboxRelease :app:assembleLiveRelease
 
       - name: Check it is signed with the key NearPay has
         run: |
-          APK=android/app/build/outputs/apk/sandbox/release/app-sandbox-release.apk
-          SIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
-          "$SIGNER" verify --print-certs "$APK" | tee certs.txt
-          grep -qi "$CERT_SHA256" certs.txt || { echo "::error::Signed with the wrong key"; exit 1; }
-          cp "$APK" aqiq-pos-test.apk
+          TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          check() { # flavor, package name, file name
+            APK=android/app/build/outputs/apk/$1/release/app-$1-release.apk
+            "${TOOLS}apksigner" verify --print-certs "$APK" | tee certs.txt
+            grep -qi "$CERT_SHA256" certs.txt || { echo "::error::Signed with the wrong key"; exit 1; }
+            "${TOOLS}aapt2" dump badging "$APK" | grep -E "^package|^application-label:" | tee name.txt
+            grep -q "name='$2'" name.txt || { echo "::error::Wrong package name"; exit 1; }
+            cp "$APK" "$3"
+          }
+          check sandbox com.aqiqtech.pos.sandbox aqiq-pos-test.apk
+          check live com.aqiqtech.pos aqiq-pos-live.apk
 
       - uses: actions/upload-artifact@v4
         with: { name: aqiq-pos-test, path: aqiq-pos-test.apk, retention-days: 14 }
+
+      - uses: actions/upload-artifact@v4
+        with: { name: aqiq-pos-live, path: aqiq-pos-live.apk, retention-days: 14 }
 
       - name: Remove the signing key
         if: always()

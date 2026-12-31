@@ -111,6 +111,7 @@ function receiptHtml({ biz, branch, cashier, order, lines }) {
     ${taxInvoice ? `<div class="c"><b>فاتورة ضريبية مبسطة</b><br>Simplified Tax Invoice</div>` : ""}
     <div class="c big">${w("Order")} #${e(order.order_no)}</div>
     ${t.show_order_type ? `<div class="c">${e(w(RECEIPT_TYPES[order.order_type] || order.order_type))}</div>` : ""}
+    ${order.delivery_spot ? `<div class="c" dir="auto"><b>${e(order.delivery_spot)}</b></div>` : ""}
     <table class="meta">
       ${row(w("Date · التاريخ"), `${date} ${time}`)}
       ${row(w("Invoice · الفاتورة"), e(invoice))}

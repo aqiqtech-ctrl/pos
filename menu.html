@@ -64,12 +64,16 @@
   .state { text-align:center; padding-top:48px; padding-bottom:48px; } .no { font-size:64px; font-weight:800; line-height:1.1; color:var(--accent); }
   .steps { display:flex; gap:8px; margin:26px 0; } .steps div { flex:1; border-top:5px solid var(--line); padding-top:8px; font-size:14px; color:var(--muted); }
   .steps div.on { border-color:var(--ok); color:var(--ink); font-weight:600; }
+  .logo { width:56px; height:56px; border-radius:50%; object-fit:cover; flex:none; } .shop-top { display:flex; gap:12px; align-items:center; min-width:0; }
+  .stat { font-weight:600; font-size:14px; } .stat::before { content:""; display:inline-block; width:9px; height:9px; border-radius:50%; background:#8a857d; margin-inline-end:6px; }
+  .stat.open::before { background:#15803d; } .stat.busy::before { background:#d97706; } .closed.busy { background:#fdf3e2; color:#8a4306; }
+  .way { display:grid; gap:8px; margin:14px 0; } .way .opt { margin:0; padding:8px 14px; } .way .opt b { display:block; } .way .free { color:var(--ok); font-weight:700; }
   :focus-visible { outline:3px solid #f0a37f; outline-offset:2px; }
 </style>
 </head>
 <body>
 <div id="test" class="test hidden"></div>
-<header><div class="wrap"><div><a class="home hidden" id="home" href="delamo.html"></a><h1 id="biz">…</h1><div class="muted" id="branch"></div></div><button class="lang" id="lang"></button></div></header>
+<header><div class="wrap"><div><a class="home hidden" id="home" href="delamo.html"></a><div class="shop-top"><img class="logo hidden" id="logo" alt="" /><div><h1 id="biz">…</h1><div class="stat hidden" id="stat"></div><div class="muted" id="branch"></div></div></div></div><button class="lang" id="lang"></button></div></header>
 
 <main id="v-menu" class="hidden">
   <nav><div class="wrap" id="cats"></div></nav>
@@ -80,13 +84,17 @@
 <div id="sheet" class="sheet hidden" role="dialog" aria-modal="true"><div class="box" id="box"></div></div>
 
 <script src="config.js"></script>
+<script src="emenu-hours.js"></script>
 <script src="ui.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/moyasar-payment-form@2.3.4/dist/moyasar.umd.min.js"></script>
 <script>
 // Aqiq Tech POS: menu.html, the customer e-menu.
 // Prices shown here are a preview. The database sets the real total, and the
 // "emenu-pay" function confirms every payment with Moyasar before an order counts as paid.
-const MOYASAR_KEY = "pk_test_nyDys1nKsn1KUyw1nHFvHATgKtx9YaTJqPdB3o1L"; // publishable key: safe here. Never put an sk_ key in this file.
+// Each shop can have its own Moyasar account: its public key is saved in emenu_settings.moyasar_key.
+// A shop without one uses this test key. Never put an sk_ key in this file.
+const TEST_KEY = "pk_test_nyDys1nKsn1KUyw1nHFvHATgKtx9YaTJqPdB3o1L";
+const payKey = () => M?.moyasar_key || TEST_KEY;
 
 const { SUPABASE_URL, SUPABASE_ANON_KEY } = window.POS_CONFIG;
 const $ = (id) => document.getElementById(id);
@@ -99,7 +107,8 @@ const store = {
 };
 
 const T = {
-  ar: { gone: "نفد", goneask: "نفد من طلبك: ", goneask2: ". احذفه للمتابعة.", shops: "› كل فروع ديلامو", list: "قائمة", grid: "شبكة", large: "صور كبيرة", other_cat: "أخرى", all: "الكل", closed: "لا نستقبل الطلبات الإلكترونية الآن. يمكنك تصفح المنيو.", add: "أضف للطلب", extras: "الإضافات", free: "مجاناً",
+  ar: { st_open: "مفتوح الآن", st_busy: "مشغول الآن", st_closed: "مغلق الآن", busy: "عندنا ضغط الآن. تقدر تجهّز سلتك وتطلب بعد قليل.", how: "كيف تستلم طلبك؟", how1: "أستلم من الفرع", how2: "توصيل إلى ", free0: "مجاناً",
+    spot: "وين مكانك في الحديقة؟", spoth: "مثال: عند البوابة الرئيسية، سيارة بيضاء", s3d: "في الطريق إليك", doned: "تم توصيل الطلب. بالعافية!", deliv: "توصيل إلى ", nolive: "الدفع غير متاح مؤقتاً. لم يتم خصم أي مبلغ. تواصل مع المحل.", gone: "نفد", goneask: "نفد من طلبك: ", goneask2: ". احذفه للمتابعة.", shops: "› كل فروع ديلامو", list: "قائمة", grid: "شبكة", large: "صور كبيرة", other_cat: "أخرى", all: "الكل", closed: "لا نستقبل الطلبات الإلكترونية الآن. يمكنك تصفح المنيو.", add: "أضف للطلب", extras: "الإضافات", free: "مجاناً",
     note: "ملاحظة (اختياري)", cart: "طلبك", view: "عرض الطلب", name: "الاسم", phone: "رقم الجوال", pay: "متابعة للدفع", total: "الإجمالي",
     vat: "ضريبة القيمة المضافة", vatin: "شامل الضريبة", pickup: "الاستلام من الفرع", payt: "الدفع", back: "رجوع", confirming: "نتأكد من الدفع…",
     paid: "تم الدفع", yourno: "رقم طلبك", s1: "استلمنا طلبك", s2: "قيد التحضير", s3: "جاهز للاستلام", done: "تم تسليم الطلب. بالعافية!",
@@ -108,7 +117,8 @@ const T = {
     help: "وصلت عملية الدفع لكنها لم ترتبط بالطلب", help2: "لا تدفع مرة أخرى. اعرض هذا الرقم على الكاشير:", again: "طلب جديد",
     bad: "هذا المنيو غير متاح", badlink: "افتح المنيو من رابط المحل.", net: "تعذر الاتصال. تأكد من الإنترنت وحاول مرة أخرى.", void: "تم إلغاء الطلب. تواصل مع المحل.",
     test: "وضع تجريبي: لن يتم خصم أي مبلغ", empty: "لا توجد أصناف", close: "إغلاق", nopay: "تعذر تحميل نموذج الدفع. حدّث الصفحة.", kcal: "سعرة", other: "English", cur: "ر.س" },
-  en: { gone: "Sold out", goneask: "Sold out: ", goneask2: ". Remove it to continue.", shops: "‹ All Delamo shops", list: "List", grid: "Grid", large: "Large pictures", other_cat: "Other", all: "All", closed: "We're not taking online orders right now. You can still browse the menu.", add: "Add to order", extras: "Add-ons", free: "Free",
+  en: { st_open: "Open now", st_busy: "Busy now", st_closed: "Closed now", busy: "We're very busy right now. You can fill your cart and order in a little while.", how: "How do you want your order?", how1: "Pick up at the branch", how2: "Delivery to ", free0: "Free",
+    spot: "Where are you in the park?", spoth: "Example: by the main gate, white car", s3d: "On the way to you", doned: "Order delivered. Enjoy!", deliv: "Delivery to ", nolive: "Payment isn't available right now. Nothing was charged. Please contact the shop.", gone: "Sold out", goneask: "Sold out: ", goneask2: ". Remove it to continue.", shops: "‹ All Delamo shops", list: "List", grid: "Grid", large: "Large pictures", other_cat: "Other", all: "All", closed: "We're not taking online orders right now. You can still browse the menu.", add: "Add to order", extras: "Add-ons", free: "Free",
     note: "Note (optional)", cart: "Your order", view: "View order", name: "Name", phone: "Mobile number", pay: "Continue to payment", total: "Total",
     vat: "VAT", vatin: "VAT included", pickup: "Pick up at the branch", payt: "Payment", back: "Back", confirming: "Confirming your payment…",
     paid: "Paid", yourno: "Your order number", s1: "Order received", s2: "Being prepared", s3: "Ready to pick up", done: "Order picked up. Enjoy!",
@@ -120,6 +130,8 @@ const T = {
 };
 // messages that come from the database, in Arabic
 const DB_AR = {
+  "We are very busy right now. Please try again in a few minutes": "عندنا ضغط الآن. حاول بعد دقائق",
+  "Delivery is not available right now": "التوصيل غير متاح الآن", "Tell us where you are in the park": "اكتب مكانك في الحديقة",
   "We are not taking online orders right now": "لا نستقبل الطلبات الإلكترونية الآن",
   "Enter your name": "اكتب اسمك", "Enter a valid mobile number": "اكتب رقم جوال صحيح",
   "An item in your order is no longer available": "أحد الأصناف لم يعد متاحاً. احذفه وحاول مرة أخرى",
@@ -134,6 +146,9 @@ const money = (n) => withCur(Number(n || 0).toFixed(2), M?.business.currency || 
 
 const params = new URLSearchParams(location.search);
 let branchId = params.get("b");
+// remembered in this tab, so the way back to both shops is still there after paying
+let fromDelamo = params.get("from") === "delamo";
+try { if (fromDelamo) sessionStorage.setItem("em_from", "delamo"); else fromDelamo = sessionStorage.getItem("em_from") === "delamo"; } catch {}
 let M = null, cat = "all", cart = [], redraw = () => {}, statusTimer;
 
 async function rpc(fn, args) {
@@ -150,14 +165,27 @@ async function rpc(fn, args) {
 // ---------- sold out ----------
 // Asked again every 20 seconds, before checkout, and when the customer presses Pay.
 let gone = new Set();
-async function loadGone() { gone = new Set(await rpc("emenu_sold_out", { p_branch_id: branchId })); return gone; }
+async function loadGone() { // sold out in the shop, off on the e-menu only, and the shop's status
+  const [shop, live] = await Promise.all([rpc("emenu_sold_out", { p_branch_id: branchId }), rpc("emenu_live", { p_branch_id: branchId })]);
+  gone = new Set([...shop, ...(live?.off || [])]);
+  if (live && M) setState(live.state);
+  return gone;
+}
+function setState(state) {
+  M.state = state;
+  M.open = state === "open";        // may order now
+  M.fill = state !== "closed";      // may fill the cart (open or busy)
+  $("stat").textContent = t("st_" + state);
+  $("branch").textContent = shopHours(M.shop, lang);
+  $("stat").className = "stat " + state;
+}
 const goneInCart = () => [...new Set(cart.filter((l) => gone.has(l.p.id)).map((l) => nm(l.p)))];
 const goneText = () => t("goneask") + goneInCart().join("، ") + t("goneask2");
 setInterval(async () => {
   if (!M || document.hidden) return;
-  const old = [...gone].sort().join();
+  const old = [...gone].sort().join() + M.state;
   try { await loadGone(); } catch { return; }
-  if (old !== [...gone].sort().join() && redraw === drawMenu) drawMenu();
+  if (old !== [...gone].sort().join() + M.state && redraw === drawMenu) drawMenu();
 }, 20000);
 
 // ---------- language ----------
@@ -166,10 +194,14 @@ function applyLang() {
   document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
   $("lang").textContent = t("other");
   $("home").textContent = t("shops");
-  $("home").classList.toggle("hidden", params.get("from") !== "delamo");
+  $("home").classList.toggle("hidden", !fromDelamo);
   $("test").textContent = t("test");
-  $("test").classList.toggle("hidden", !MOYASAR_KEY.startsWith("pk_test_"));
-  if (M) { $("biz").textContent = nm(M.business); $("branch").textContent = nm(M.branch); document.title = nm(M.business); }
+  $("test").classList.toggle("hidden", !M || !payKey().startsWith("pk_test_"));
+  if (M) { $("biz").textContent = nm(M.business); document.title = nm(M.business);
+    if (M.shop.color) document.documentElement.style.setProperty("--accent", M.shop.color);
+    if (M.shop.color) document.documentElement.style.setProperty("--soft", M.shop.color + "18");
+    if (M.shop.logo_url) { $("logo").src = M.shop.logo_url; $("logo").onerror = () => $("logo").classList.add("hidden"); $("logo").classList.remove("hidden"); }
+    setState(M.state); }
 }
 $("lang").onclick = () => { lang = lang === "ar" ? "en" : "ar"; store.set("em_lang", lang); applyLang(); redraw(); };
 
@@ -183,7 +215,8 @@ const head = (title) => `<div class="top"><h2>${esc(title)}</h2><button class="x
 function drawMenu() {
   redraw = drawMenu;
   view("v-menu");
-  $("closed").textContent = t("closed");
+  $("closed").textContent = t(M.state === "busy" ? "busy" : "closed");
+  $("closed").classList.toggle("busy", M.state === "busy");
   $("closed").classList.toggle("hidden", M.open);
   const used = M.categories.filter((c) => M.products.some((p) => p.category_id === c.id));
   $("cats").innerHTML = [{ id: "all", name: t("all") }, ...used].map((c) =>
@@ -197,13 +230,13 @@ function drawMenu() {
       ${pictureHtml(/^https:\/\//i.test(p.image_url || "") || isIcon(p.image_url) ? p : { ...p, image_url: null }, "ph")}
       <span class="t"><b>${esc(nm(p))}</b>${p.description ? `<span class="muted desc">${esc(p.description)}<br></span>` : ""}
       <span class="price">${money(p.price)}</span>${p.calories != null ? ` <span class="muted">· ${esc(p.calories)} ${t("kcal")}</span>` : ""}</span>
-      ${gone.has(p.id) ? `<span class="gone">${t("gone")}</span>` : M.open ? `<span class="plus" aria-hidden="true">+</span>` : ""}</button>`;
+      ${gone.has(p.id) ? `<span class="gone">${t("gone")}</span>` : M.fill ? `<span class="plus" aria-hidden="true">+</span>` : ""}</button>`;
   const rest = list.filter((p) => !used.some((c) => c.id === p.category_id));
   const groups = cat === "all" && used.length ? [...used.map((c) => [nm(c), list.filter((p) => p.category_id === c.id)]), [t("other_cat"), rest]] : [["", list]];
   $("items").className = "v-" + look;
   $("items").innerHTML = groups.filter(([, g]) => g.length).map(([h, g]) =>
     (h ? `<h2 class="cat-h">${esc(h)}</h2>` : "") + g.map(card).join("")).join("") || `<p class="muted">${t("empty")}</p>`;
-  $("items").querySelectorAll(".item").forEach((b) => (b.onclick = () => M.open && !gone.has(b.dataset.p) && itemSheet(M.products.find((p) => p.id === b.dataset.p))));
+  $("items").querySelectorAll(".item").forEach((b) => (b.onclick = () => M.fill && !gone.has(b.dataset.p) && itemSheet(M.products.find((p) => p.id === b.dataset.p))));
   drawBar();
 }
 const unit = (l) => Number(l.p.price) + l.addons.reduce((s, a) => s + Number(a.price), 0);
@@ -217,7 +250,7 @@ function totals() {
 }
 function drawBar() {
   const n = cart.reduce((s, l) => s + l.qty, 0);
-  $("bar").classList.toggle("hidden", !n || !M.open);
+  $("bar").classList.toggle("hidden", !n || !M.fill);
   $("bar-n").textContent = `${t("view")} (${n})`;
   $("bar-t").textContent = money(totals().total);
 }
@@ -267,13 +300,21 @@ function cartSheet(error = "") {
     <div style="height:12px"></div>
     ${s.vat ? `<div class="sum muted"><span>${t("vat")} ${Number(M.business.vat_rate)}%</span><span>${money(s.vat)}</span></div>` : ""}
     <div class="sum big"><span>${t("total")}${s.inc ? ` <small class="muted">${t("vatin")}</small>` : ""}</span><span>${money(s.total)}</span></div>
-    <p class="muted">📍 ${t("pickup")}: ${esc(nm(M.branch))}</p>
-    <form id="co"><label class="field">${t("name")}<input id="c-name" autocomplete="name" maxlength="60" required value="${esc(c.name)}" /></label>
+    <form id="co">${M.shop.delivery ? `<fieldset class="way" style="border:0;padding:0"><legend style="padding:0 0 8px"><b>${t("how")}</b></legend>
+      <label class="opt"><input type="radio" name="way" value="pickup" ${c.delivery ? "" : "checked"} /><span><b>${t("how1")}</b></span></label>
+      <label class="opt"><input type="radio" name="way" value="delivery" ${c.delivery ? "checked" : ""} /><span><b>${t("how2")}${esc(nm(M.shop.delivery))}</b></span><span class="free" style="flex:none">${t("free0")}</span></label></fieldset>
+      <label class="field ${c.delivery ? "" : "hidden"}" id="spot-box">${t("spot")}<input id="c-spot" maxlength="120" placeholder="${t("spoth")}" value="${esc(c.spot)}" /></label>` : `<p class="muted">${t("pickup")}</p>`}<label class="field">${t("name")}<input id="c-name" autocomplete="name" maxlength="60" required value="${esc(c.name)}" /></label>
     <label class="field">${t("phone")}<input id="c-phone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" placeholder="05XXXXXXXX" required value="${esc(c.phone)}" /></label>
     <label class="field">${t("note")}<textarea id="c-note" rows="2" maxlength="200">${esc(c.note)}</textarea></label>
     <div class="err" id="c-err" role="alert">${esc(error)}</div>
-    <button class="main center" id="c-go">${t("pay")}</button></form>`);
-  const keep = () => (window.typed = { name: $("c-name").value.trim(), phone: $("c-phone").value.trim(), note: $("c-note").value.trim() });
+    <button class="main center" id="c-go" ${M.open ? "" : "disabled"}>${t(M.open ? "pay" : "st_" + M.state)}</button></form>`);
+  const keep = () => (window.typed = { name: $("c-name").value.trim(), phone: $("c-phone").value.trim(), note: $("c-note").value.trim(),
+    delivery: !!$("co").querySelector("[name=way][value=delivery]:checked"), spot: $("c-spot")?.value.trim() || "" });
+  $("co").oninput = () => ($("c-err").textContent = "");
+  $("co").querySelectorAll("[name=way]").forEach((r) => (r.onchange = () => {
+    $("spot-box").classList.toggle("hidden", !keep().delivery);
+    if (window.typed.delivery) $("c-spot").focus();
+  }));
   redraw = () => { keep(); cartSheet(); };
   $("box").onchange = null;
   $("box").querySelectorAll("[data-d]").forEach((b) => (b.onclick = () => {
@@ -289,11 +330,14 @@ function cartSheet(error = "") {
     // Arabic keyboards type ٠١٢, so turn those into 012
     c.phone = c.phone.replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[^\d+]/g, "");
     if (typeof Moyasar === "undefined") return ($("c-err").textContent = t("nopay"));
+    if (c.delivery && c.spot.length < 3) { $("c-spot").focus(); return ($("c-err").textContent = t("spot")); }
     btn.disabled = true; $("c-err").textContent = "";
     try {
       await loadGone().catch(() => {});
+      if (!M.open) return cartSheet(t(M.state === "busy" ? "busy" : "closed"));
       if (goneInCart().length) return cartSheet(goneText());
-      const order = await rpc("emenu_checkout", { p_branch_id: branchId, p_name: c.name, p_phone: c.phone, p_note: c.note || null,
+      if (!(await keysMatch())) throw new Error(t("nolive"));
+      const order = await rpc("emenu_order", { p_branch_id: branchId, p_delivery: c.delivery, p_spot: c.delivery ? c.spot : null, p_name: c.name, p_phone: c.phone, p_note: c.note || null,
         p_lines: cart.map((l) => ({ product_id: l.p.id, qty: l.qty, addon_ids: l.addons.map((a) => a.id), note: l.note || null })) });
       store.set("em_customer", { name: c.name, phone: c.phone });
       store.set("em_branch", branchId);
@@ -302,9 +346,20 @@ function cartSheet(error = "") {
   };
 }
 
+// Real money only if the server has this shop's live key too. Otherwise the customer would pay and the order would not be confirmed.
+async function keysMatch() {
+  if (payKey().startsWith("pk_test_")) return true;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/emenu-pay`, { method: "POST",
+      headers: { apikey: SUPABASE_ANON_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ check: String(M.shop.store_no) }) });
+    return (await res.json()).mode === "live";
+  } catch { return false; }
+}
+
 function paySheet(order) {
   openSheet(`${head(t("payt"))}
     <div class="sum big"><span>${t("total")}</span><span>${money(order.total)}</span></div>
+    <p class="muted">${window.typed?.delivery ? t("deliv") + esc(nm(M.shop.delivery)) + " · " + esc(window.typed.spot) : t("pickup")}</p>
     <div class="mysr-form"></div><button class="second" id="p-back">${t("back")}</button>`);
   $("p-back").onclick = () => cartSheet();
   redraw = () => paySheet(order);
@@ -313,7 +368,7 @@ function paySheet(order) {
     amount: Math.round(Number(order.total) * 100), // halalas
     currency: order.currency,
     description: `E-menu ${M.business.name}`,
-    publishable_api_key: MOYASAR_KEY,
+    publishable_api_key: payKey(),
     callback_url: location.origin + location.pathname,
     methods: ["creditcard"],
     supported_networks: ["mada", "visa", "mastercard"],
@@ -322,8 +377,8 @@ function paySheet(order) {
     // last check, at the moment the customer presses Pay: false stops the payment
     on_initiating: async function () {
       try { await loadGone(); } catch { return true; } // checkout already checked a moment ago
-      if (!goneInCart().length) return true;
-      setTimeout(() => cartSheet(goneText()), 0);
+      if (!goneInCart().length && M.open) return true;
+      setTimeout(() => cartSheet(goneInCart().length ? goneText() : t(M.state === "busy" ? "busy" : "closed")), 0);
       return false;
     },
     fixed_width: false,
@@ -366,13 +421,13 @@ async function confirmPayment(paymentId) {
 async function showOrder(orderId) {
   clearTimeout(statusTimer);
   try {
-    const o = await rpc("emenu_order_status", { p_order_id: orderId });
+    const o = await rpc("emenu_track", { p_order_id: orderId });
     if (!o || o.status === "open") { location.replace(location.pathname + (branchId ? "?b=" + encodeURIComponent(branchId) : "")); return; }
     const step = { new: 1, preparing: 2, ready: 3, done: 3 }[o.fulfil_status] || 1;
     drawState(() => o.status === "void" ? `<h2>${t("void")}</h2><div class="no" dir="ltr">#${esc(o.order_no)}</div>` : `
       <p class="muted">✓ ${t("paid")} · ${money(o.total)}</p><h2>${t("yourno")}</h2><div class="no" dir="ltr">#${esc(o.order_no)}</div>
-      <div class="steps">${["s1", "s2", "s3"].map((k, i) => `<div class="${i < step ? "on" : ""}">${t(k)}</div>`).join("")}</div>
-      ${o.fulfil_status === "done" ? `<p>${t("done")}</p>` : ""}<button class="second" id="st-menu">${t("again")}</button>`);
+      <div class="steps">${["s1", "s2", o.order_type === "delivery" ? "s3d" : "s3"].map((k, i) => `<div class="${i < step ? "on" : ""}">${t(k)}</div>`).join("")}</div>
+      ${o.fulfil_status === "done" ? `<p>${t(o.order_type === "delivery" ? "doned" : "done")}</p>` : ""}<button class="second" id="st-menu">${t("again")}</button>`);
     if (o.status === "void" || o.fulfil_status === "done") return;
   } catch { if ($("v-state").classList.contains("hidden")) drawState(() => `<h2>${t("net")}</h2><button class="main center" id="st-check">${t("check")}</button>`); }
   statusTimer = setTimeout(() => showOrder(orderId), 10000);
@@ -383,7 +438,12 @@ async function showOrder(orderId) {
   applyLang();
   const paymentId = params.get("id"), orderId = params.get("o");
   if (paymentId && !branchId) branchId = store.get("em_branch");
-  const loadMenu = async () => { [M] = await Promise.all([rpc("emenu_menu", { p_branch_id: branchId }), loadGone().catch(() => {})]); applyLang(); loadCart(); };
+  const loadMenu = async () => {
+    const m = await rpc("emenu_shop", { p_branch_id: branchId });
+    m.state = m.shop.state; M = m;
+    await loadGone().catch(() => {});
+    applyLang(); loadCart();
+  };
   if (paymentId || orderId) {
     if (branchId) loadMenu().then(() => redraw()).catch(() => {}); // only for the shop name
     return paymentId ? confirmPayment(paymentId) : showOrder(orderId);

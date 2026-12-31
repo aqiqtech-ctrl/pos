@@ -166,6 +166,50 @@ Accept | Accepter | Aceptar | قبول
 Ready | Prête | Listo | جاهز
 Picked up | Retirée | Recogido | تم الاستلام
 Print | Imprimer | Imprimir | طباعة
+Out for delivery | En livraison | En reparto | خرج للتوصيل
+Delivered | Livrée | Entregado | تم التوصيل
+Deliver to | Livrer à | Entregar en | توصيل إلى
+Customers see | Les clients voient | Los clientes ven | يظهر للعملاء
+Busy 30 min | Occupé 30 min | Ocupado 30 min | مشغول 30 دقيقة
+Opens again by itself at | Rouvre tout seul à | Se abre solo a las | يفتح تلقائيًا الساعة
+Online orders stay closed until you press Open. | Les commandes en ligne restent fermées jusqu'à ce que vous appuyiez sur Ouvert. | Los pedidos en línea siguen cerrados hasta que pulse Abierto. | تبقى طلبات الأونلاين مغلقة حتى تضغط مفتوح.
+Outside the opening hours now, so customers can't order. | Hors des heures d'ouverture : les clients ne peuvent pas commander. | Fuera del horario: los clientes no pueden pedir. | خارج أوقات العمل الآن، ولا يمكن للعملاء الطلب.
+Customers can order now. | Les clients peuvent commander maintenant. | Los clientes pueden pedir ahora. | يمكن للعملاء الطلب الآن.
+Prices and availability | Prix et disponibilité | Precios y disponibilidad | الأسعار والتوفر
+These change only what customers see online. An empty price means the same price as the cashier. | Cela ne change que ce que les clients voient en ligne. Un prix vide est le même que celui de la caisse. | Esto solo cambia lo que ven los clientes en línea. Un precio vacío es el mismo de la caja. | هذه تغيّر ما يراه العملاء أونلاين فقط. السعر الفارغ يعني نفس سعر الكاشير.
+Cashier price | Prix en caisse | Precio en caja | سعر الكاشير
+E-menu price | Prix du menu en ligne | Precio del menú digital | سعر المنيو الإلكتروني
+Closed by the cashier | Fermé par le caissier | Cerrado por el cajero | أغلقه الكاشير
+Live payments | Paiements réels | Pagos reales | دفع حقيقي
+Test payments | Paiements de test | Pagos de prueba | دفع تجريبي
+Hours | Horaires | Horario | أوقات العمل
+24 hours | 24 h/24 | 24 horas | 24 ساعة
+Free delivery to | Livraison gratuite à | Entrega gratis en | توصيل مجاني إلى
+Free delivery | Livraison gratuite | Entrega gratis | توصيل مجاني
+Pick-up only | Retrait uniquement | Solo recogida | استلام فقط
+Online orders are not set up for this shop yet. | Les commandes en ligne ne sont pas encore configurées pour ce magasin. | Los pedidos en línea aún no están configurados para esta tienda. | طلبات الأونلاين غير مفعّلة لهذا المتجر بعد.
+E-menu settings | Réglages du menu en ligne | Ajustes del menú digital | إعدادات المنيو الإلكتروني
+Opens at (empty = 24 hours) | Ouvre à (vide = 24 h/24) | Abre a las (vacío = 24 horas) | يفتح الساعة (فارغ = 24 ساعة)
+Closes at | Ferme à | Cierra a las | يغلق الساعة
+Weekly break | Pause hebdomadaire | Descanso semanal | استراحة أسبوعية
+No break | Pas de pause | Sin descanso | بدون استراحة
+Break starts | Début de la pause | Inicio del descanso | بداية الاستراحة
+Break ends | Fin de la pause | Fin del descanso | نهاية الاستراحة
+Delivery place (English) | Lieu de livraison (anglais) | Lugar de entrega (inglés) | مكان التوصيل (إنجليزي)
+Delivery place (Arabic) | Lieu de livraison (arabe) | Lugar de entrega (árabe) | مكان التوصيل (عربي)
+Logo link | Lien du logo | Enlace del logo | رابط الشعار
+Color | Couleur | Color | اللون
+Write a valid price | Écrivez un prix valide | Escriba un precio válido | اكتب سعرًا صحيحًا
+Sunday | dimanche | domingo | الأحد
+Monday | lundi | lunes | الاثنين
+Tuesday | mardi | martes | الثلاثاء
+Wednesday | mercredi | miércoles | الأربعاء
+Thursday | jeudi | jueves | الخميس
+Friday | vendredi | viernes | الجمعة
+Saturday | samedi | sábado | السبت
+Closed | Fermé | Cerrado | مغلق
+Busy | Occupé | Ocupado | مشغول
+Settings | Réglages | Ajustes | الإعدادات
 No online orders waiting. | Aucune commande en ligne en attente. | No hay pedidos en línea pendientes. | لا توجد طلبات أونلاين بالانتظار.
 No internet: orders can't be saved until it's back | Pas d'internet : les commandes ne peuvent pas être enregistrées avant son retour | Sin internet: los pedidos no se pueden guardar hasta que vuelva | لا يوجد إنترنت: لا يمكن حفظ الطلبات حتى يعود الاتصال
 To leave, press End session or Sign out. | Pour quitter, appuyez sur Fermer la session ou Se déconnecter. | Para salir, pulse Cerrar caja o Cerrar sesión. | للخروج، اضغط إنهاء الوردية أو تسجيل الخروج.

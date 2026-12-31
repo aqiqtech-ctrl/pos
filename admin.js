@@ -446,7 +446,7 @@ VIEWS.orders = async () => {
     const total = rows.filter((r) => r.status === "paid").reduce((s, r) => s + Number(r.total), 0);
     $("o-body").innerHTML = `<p class="muted small">${rows.length} orders · paid total ${withCur(money(total), A.biz.currency)}</p>` + table([
       { label: "#", get: (r) => r.order_no },
-      { label: "Time", get: (r) => new Date(r.created_at).toLocaleString([], { timeZone: RZ }) },
+      { label: "Time", get: (r) => new Date(r.created_at).toLocaleString(Lang.locale(), { timeZone: RZ }) },
       { label: "Branch", get: (r) => branchName(r.branch_id) },
       { label: "Type", get: (r) => ORDER_TYPES[r.order_type] || r.order_type },
       { label: "Customer", get: (r) => r.customers ? (r.customers.name || r.customers.phone) : "" },
@@ -459,7 +459,7 @@ VIEWS.orders = async () => {
   ["o-branch", "o-range", "o-from", "o-to", "o-status", "o-type"].forEach((id) => ($(id).onchange = load));
   $("o-export").onclick = () => csvDownload(`orders-${today()}.csv`, [
     ["Order no", "Date", "Branch", "Type", "Customer", "Phone", "Payment", "Status", "What changed", "Subtotal", "VAT", "Total", "Cash", "Card"],
-    ...rows.map((r) => [r.order_no, new Date(r.created_at).toLocaleString([], { timeZone: RZ }), branchName(r.branch_id), ORDER_TYPES[r.order_type] || r.order_type,
+    ...rows.map((r) => [r.order_no, new Date(r.created_at).toLocaleString(Lang.locale(), { timeZone: RZ }), branchName(r.branch_id), ORDER_TYPES[r.order_type] || r.order_type,
       r.customers?.name || "", r.customers?.phone || "", r.payment_method, orderStatus(r)[0], r.why, r.subtotal, r.vat_amount, r.total, r.cash_amount, r.card_amount]),
   ]);
   load();
@@ -481,13 +481,13 @@ async function orderDetail(o) {
   const who = (id) => { const m = staff.find((x) => x.user_id === id); return m?.full_name || m?.email || "Former staff"; };
   const signed = (n) => (n > 0 ? "+" : "−") + money(Math.abs(n));
   const changesHtml = changes.map((c) => `<div class="panel" style="margin-top:8px">
-      <div class="muted small">${new Date(c.created_at).toLocaleString([], { timeZone: RZ })} · ${esc(who(c.created_by))}</div>
+      <div class="muted small">${new Date(c.created_at).toLocaleString(Lang.locale(), { timeZone: RZ })} · ${esc(who(c.created_by))}</div>
       ${c.returned.map((x) => `<div>− Removed ${qty(x.qty)} × ${esc(x.name)} (${money(x.amount)})</div>`).join("")}
       ${c.added.map((x) => `<div>＋ Added ${qty(x.qty)} × ${esc(x.name)} (${money(x.amount)})</div>`).join("")}
       ${c.reason ? `<div>Reason: <b>${esc(c.reason)}</b> · ${c.was_made ? "already made, counted as waste" : "not made, back to stock"}</div>` : ""}
       <div>Total ${money(c.old_total)} → <b>${money(c.new_total)}</b>${Number(c.cash_change) ? ` · cash ${signed(Number(c.cash_change))}` : ""}${Number(c.card_change) ? ` · card ${signed(Number(c.card_change))}` : ""}</div></div>`).join("");
   const html = `
-    <p class="muted">${esc(branchName(o.branch_id))} · ${esc(ORDER_TYPES[o.order_type] || o.order_type)} · ${new Date(o.created_at).toLocaleString([], { timeZone: RZ })}</p>
+    <p class="muted">${esc(branchName(o.branch_id))} · ${esc(ORDER_TYPES[o.order_type] || o.order_type)} · ${new Date(o.created_at).toLocaleString(Lang.locale(), { timeZone: RZ })}</p>
     <table class="detail-lines">${lines.map((l) => `<tr><td>${qty(l.qty)} × ${esc(l.name)}
       ${l.order_line_addons.length ? `<div class="muted small">+ ${l.order_line_addons.map((a) => esc(a.name)).join(", ")}</div>` : ""}
       ${l.note ? `<div class="muted small">“${esc(l.note)}”</div>` : ""}</td><td class="r">${money(l.line_total)}</td></tr>`).join("")}
@@ -496,7 +496,7 @@ async function orderDetail(o) {
       <tr><td><b>Total</b></td><td class="r"><b>${withCur(money(o.total), A.biz.currency)}</b></td></tr>
       <tr><td>Paid by ${esc(PAY[o.payment_method] || o.payment_method)}</td><td class="r">cash ${money(o.cash_amount)} · card ${money(o.card_amount)}</td></tr>
     </table>
-    <p>${orderPill(o)} ${o.status === "void" && o.voided_at ? new Date(o.voided_at).toLocaleString([], { timeZone: RZ }) : ""}</p>
+    <p>${orderPill(o)} ${o.status === "void" && o.voided_at ? new Date(o.voided_at).toLocaleString(Lang.locale(), { timeZone: RZ }) : ""}</p>
     ${o.status === "paid" && lines.length ? `<button type="button" class="btn" id="o-print">Print receipt · طباعة الفاتورة</button>` : ""}
     ${changes.length ? `<div class="sub-h">Changes to this order</div>${changesHtml}` : ""}`;
   openModal({
@@ -534,7 +534,7 @@ VIEWS.sessions = async () => {
     <div class="filters">${branchSelect("ss-branch")}${rangeControls("ss")}</div>
     <div id="ss-body"></div>`;
   let rows = [];
-  const when = (d) => new Date(d).toLocaleString([], { timeZone: RZ, dateStyle: "medium", timeStyle: "short" });
+  const when = (d) => new Date(d).toLocaleString(Lang.locale(), { timeZone: RZ, dateStyle: "medium", timeStyle: "short" });
   const diff = (r) => r.difference == null ? "" : Number(r.difference) === 0 ? pill("Exact", "ok")
     : pill(`${Number(r.difference) > 0 ? "+" : "−"}${money(Math.abs(r.difference))} ${Number(r.difference) > 0 ? "over" : "short"}`, Number(r.difference) > 0 ? "warn" : "bad");
   const load = () => run(async () => {
@@ -764,7 +764,7 @@ async function itemHistory(item, branch) {
   openModal({
     title: `${item.name} — history`, wide: true, hideSave: true,
     html: `<p class="muted">${esc(branchName(branch))} · last 100 movements</p>` + table([
-      { label: "When", get: (r) => new Date(r.created_at).toLocaleString([], { timeZone: RZ }) },
+      { label: "When", get: (r) => new Date(r.created_at).toLocaleString(Lang.locale(), { timeZone: RZ }) },
       { label: "Reason", get: (r) => R[r.reason] || r.reason },
       { label: "Change", num: true, html: (r) => `<b style="color:${r.qty_change < 0 ? "var(--danger)" : "var(--ok)"}">${r.qty_change > 0 ? "+" : ""}${qty(r.qty_change)}</b> ${esc(item.unit)}` },
     ], mv, { empty: "No movements yet." }),
@@ -1032,7 +1032,7 @@ VIEWS.staff = async () => {
   $("s-inv").innerHTML = table([
     { label: "Email", get: (r) => r.email }, { label: "Name", get: (r) => r.full_name || "" },
     { label: "Role", get: (r) => roleLabel[r.role] }, { label: "Branch", get: (r) => r.branch_id ? branchName(r.branch_id) : "All branches" },
-    { label: "Added", get: (r) => new Date(r.created_at).toLocaleDateString([], { timeZone: RZ }) },
+    { label: "Added", get: (r) => new Date(r.created_at).toLocaleDateString(Lang.locale(), { timeZone: RZ }) },
     { label: "", act: true, html: (r) => `<button class="btn ghost" data-rm="${r.id}">Remove</button>` },
   ], invites, { empty: "No pending invitations." });
 

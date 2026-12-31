@@ -21,11 +21,12 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import org.json.JSONObject
 
-/** Shows the Aqiq POS website as an app, and lets it use the printer. */
+/** Shows the Aqiq POS website as an app, and lets it use the printer and take card payments. */
 class MainActivity : ComponentActivity() {
 
     private lateinit var web: WebView
@@ -34,6 +35,15 @@ class MainActivity : ComponentActivity() {
     private val pickFile = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         fileCallback?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(it.resultCode, it.data))
         fileCallback = null
+    }
+
+    private var page: JavaScriptReplyProxy? = null
+    private val askCardPermissions =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { cards.onPermissionsAnswered() }
+    private val cards: CardPayments by lazy {
+        CardPayments(this, { askCardPermissions.launch(it) }) { state, text ->
+            page?.postMessage(JSONObject().put("state", state).put("text", text).toString())
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -61,7 +71,7 @@ class MainActivity : ComponentActivity() {
         }
         web.webViewClient = PosClient()
         web.webChromeClient = PosChrome()
-        connectPrinter()
+        connectPage()
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = goBack()
@@ -79,23 +89,30 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    // ---------- printing ----------
+    // ---------- printing and card payments ----------
     // window.print() does nothing inside an Android app, so it is passed to Android's printing.
     // Only pages from pos.aqiqtech.com can reach this.
-    private fun connectPrinter() {
+    private fun connectPage() {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) ||
             !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
         ) {
-            Toast.makeText(this, "Update Android System WebView to print", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Update Android System WebView to print and take cards", Toast.LENGTH_LONG).show()
             return
         }
         val origins = setOf(ORIGIN)
-        WebViewCompat.addWebMessageListener(web, "AqiqAndroid", origins) { _, message, _, isMainFrame, _ ->
+        WebViewCompat.addWebMessageListener(web, "AqiqAndroid", origins) { _, message, _, isMainFrame, reply ->
             if (!isMainFrame) return@addWebMessageListener
             val data = runCatching { JSONObject(message.data ?: "") }.getOrNull() ?: return@addWebMessageListener
-            if (data.optString("type") == "print") print(data.optDouble("w", 80.0), data.optDouble("h", 200.0))
+            when (data.optString("type")) {
+                "print" -> print(data.optDouble("w", 80.0), data.optDouble("h", 200.0))
+                "card-code" -> { page = reply; cards.sendCode(data.optString("email")) }
+                "card-login" -> { page = reply; cards.signIn(data.optString("email"), data.optString("code")) }
+                "card-pay" -> { page = reply; cards.pay(data.optLong("amount")) }
+            }
         }
         WebViewCompat.addDocumentStartJavaScript(web, PRINT_SCRIPT, origins)
+        val cardScript = assets.open("card.js").bufferedReader().use { it.readText() }
+        WebViewCompat.addDocumentStartJavaScript(web, cardScript, origins)
     }
 
     private fun print(widthMm: Double, heightMm: Double) {

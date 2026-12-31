@@ -1,6 +1,6 @@
 // Card payment inside the cashier's Pay window. Only the Android app loads this file.
 // The app sets AQIQ_CARD_LIVE first. When it is false (sandbox) everything runs, but no order is kept.
-// Needs 14_card_payments.sql.
+// Needs 14_card_payments.sql, and 15_card_declines.sql to keep a record of declined cards.
 (() => {
   if (window.top !== window) return;
   const LIVE = window.AQIQ_CARD_LIVE === true;
@@ -14,10 +14,9 @@
 
     // ---------- the box in the Pay window ----------
     const box = document.createElement("div");
+    box.id = "np-box";
     box.className = "hidden";
-    box.style.cssText = "margin:12px 0;padding:14px;border:2px solid #c2410c;border-radius:12px;text-align:center";
     box.innerHTML = `
-      <b>Tap to pay · الدفع بالبطاقة</b>
       ${LIVE ? "" : `<div class="muted small">TEST: no real money, and the order is not saved</div>`}
       <div id="np-login" class="hidden">
         <label>NearPay email <input id="np-email" type="email" autocomplete="off" /></label>
@@ -25,9 +24,27 @@
         <label>Code from the email <input id="np-code" inputmode="numeric" autocomplete="off" /></label>
         <button type="button" class="btn" id="np-verify">Sign in</button>
       </div>
-      <p id="np-status" role="status" style="white-space:pre-line;overflow-wrap:anywhere;margin:10px 0"></p>
-      <button type="button" class="btn primary big" id="np-pay">Tap card</button>`;
-    methods.after(box);
+      <p id="np-status" role="status"></p>
+      <button type="button" class="btn primary" id="np-pay"><span lang="ar" dir="rtl">ادفع الآن</span><small>Pay now</small></button>`;
+    el("mp-mixed-box").after(box);
+
+    // payment fills the screen, so there is nothing around it to touch by mistake
+    const css = document.createElement("style");
+    css.textContent = `
+      #m-pay { padding: 0; place-items: stretch; }
+      #m-pay .modal-box { max-width: none; max-height: none; height: 100%; border-radius: 0; display: flex; flex-direction: column; }
+      #m-pay .modal-box > * { flex: none; }
+      #m-pay .modal-actions { margin-top: auto; padding-top: 12px; }
+      #mp-methods button { min-height: 52px; font-size: 16px; }
+      #m-pay #np-box { flex: 1 0 auto; display: flex; flex-direction: column; gap: 10px; margin: 4px 0 12px; text-align: center; }
+      #np-status { white-space: pre-line; overflow-wrap: anywhere; margin: 0; font-size: 17px; font-weight: 600; }
+      #np-status:empty { display: none; }
+      #np-pay { flex: 1 0 180px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-radius: 20px; font-size: 46px; font-weight: 700; line-height: 1.3; }
+      #np-pay small { font-size: 22px; font-weight: 600; }`;
+    document.head.append(css);
+
+    // cards first: Card, Cash + card, Cash
+    ["card", "mixed", "cash"].forEach((m) => methods.append(methods.querySelector(`[data-m="${m}"]`)));
 
     // ---------- the window for a payment without an order ----------
     const fix = document.createElement("div");
@@ -64,14 +81,20 @@
       if (busy && modal.contains(e.target)) { e.stopImmediatePropagation(); e.preventDefault(); }
     }, true);
 
+    // this shop's own NearPay terminal is on this device: every card is tapped here
+    const tapReady = () => S.biz.currency === "SAR" && localStorage.getItem(SHOP) === S.branch.id;
+    const pay = el("btn-pay").onclick;
+    el("btn-pay").onclick = () => {
+      pay();
+      if (tapReady() && !modal.classList.contains("hidden")) setPayMethod("card");
+    };
+
     const confirmBtn = el("mp-confirm"), confirmText = confirmBtn.textContent;
     const choose = setPayMethod;
     setPayMethod = function (method) {
       choose(method);
       box.classList.toggle("hidden", method === "cash");
-      // this shop's own NearPay terminal is on this device: every card is tapped here
-      const tapOnly = method !== "cash" && S.biz.currency === "SAR" && localStorage.getItem(SHOP) === S.branch.id;
-      confirmBtn.classList.toggle("hidden", tapOnly);
+      confirmBtn.classList.toggle("hidden", method !== "cash" && tapReady());
       confirmBtn.textContent = method === "cash" ? confirmText : "Paid on another card machine";
       say("");
     };
@@ -83,6 +106,38 @@
       if (error) throw error;
       return data;
     };
+
+    // ---------- declined cards ----------
+    // A sale gets an ID at its first declined card. When it is paid, by card or cash, its declines join that order.
+    // Kept on the device until the database has them, so a weak connection loses nothing.
+    let sale = null, sending = false;
+    const LOG = KEY + "_declines";
+    const log = () => { try { return JSON.parse(localStorage.getItem(LOG)) || []; } catch { return []; } };
+    function record(name, args) {
+      if (!LIVE) return;
+      try { localStorage.setItem(LOG, JSON.stringify([...log(), [name, args]])); } catch { return; }
+      sendLog();
+    }
+    async function sendLog() {
+      if (sending) return;
+      sending = true;
+      try {
+        for (let next; (next = log()[0]); localStorage.setItem(LOG, JSON.stringify(log().slice(1)))) {
+          const { error } = await db.rpc(...next);
+          if (error && !error.code) break; // no connection: try again later. Anything else can't be fixed by trying again
+          if (error) console.warn(next[0], error);
+        }
+      } catch (e) { console.warn(e); } finally { sending = false; }
+    }
+    const joinDeclines = (id, order) => { if (id && order?.id) record("link_card_declines", { p_sale_id: id, p_order_id: order.id }); };
+    const clear = clearOrder;
+    clearOrder = function () { sale = null; clear(); };
+    const rpc = db.rpc.bind(db);
+    db.rpc = (name, ...rest) => (name !== "create_order" ? rpc(name, ...rest) : (async () => {
+      const id = sale, res = await rpc(name, ...rest);
+      if (!res.error) joinDeclines(id, res.data);
+      return res;
+    })());
 
     // ---------- 1. check the order, then ask for the card ----------
     el("np-pay").onclick = async () => {
@@ -97,7 +152,7 @@
       const card = payMethod === "mixed" ? Number(el("mp-card").value || 0) : shown;
       if (!(card > 0) || card > shown) return say("Check the card amount.");
       const p = {
-        id: crypto.randomUUID(), state: "charging", at: Date.now(), branch: S.branch.id, halalas: Math.round(card * 100),
+        id: crypto.randomUUID(), sale, state: "charging", at: Date.now(), branch: S.branch.id, halalas: Math.round(card * 100),
         order: {
           p_shift_id: S.shift.id,
           p_lines: S.cart.map((l) => ({ product_id: l.product.id, qty: l.qty, addon_ids: l.addons.map((a) => a.id), note: l.note || null })),
@@ -127,7 +182,7 @@
     function wait(id) { clearTimeout(timer); timer = setTimeout(() => unknown(id), 300000); }
 
     // ---------- 2. answers from the app ----------
-    // info, login, ready, failed (not charged), unknown (maybe charged), approved
+    // info, login, ready, failed and declined (not charged), unknown (maybe charged), approved
     AqiqAndroid.onmessage = (event) => {
       let m;
       try { m = JSON.parse(event.data); } catch { return; }
@@ -140,6 +195,11 @@
       say(m.text || "");
       if (m.state === "info") { if (mine && busy) wait(p.id); return; }
       if (m.state === "ready") localStorage.setItem(SHOP, S.branch.id);
+      if (m.state === "declined" && mine && p.state !== "approved") {
+        sale ||= crypto.randomUUID();
+        record("card_declined", { p_payment_id: p.id, p_sale_id: sale, p_shift_id: p.order.p_shift_id,
+          p_amount: p.halalas / 100, p_lines: p.order.p_lines, p_terminal_id: m.tid || null });
+      }
       if (mine && p.state !== "approved") write(null); // the app says this card was not charged
       setBusy(false);
       el("np-login").classList.toggle("hidden", m.state !== "login");
@@ -173,6 +233,7 @@
       setBusy(false);
       if (!data) return showFix(errText(error));
       write(null);
+      joinDeclines(p.sale, data);
       fix.classList.add("hidden");
       if (!LIVE) data.order_no = "TEST";
       if (here !== p.id) { // after a restart the items are no longer on the screen
@@ -214,8 +275,8 @@
       say("");
     };
     const start = startPos;
-    startPos = async function (...a) { const r = await start(...a); showFix(); return r; };
-    addEventListener("online", () => { if (!busy && read()?.state === "approved" && S.shift) finish(); });
+    startPos = async function (...a) { const r = await start(...a); showFix(); sendLog(); return r; };
+    addEventListener("online", () => { sendLog(); if (!busy && read()?.state === "approved" && S.shift) finish(); });
 
     // ---------- NearPay sign-in, once per device ----------
     el("np-send").onclick = () => send({ type: "card-code", email: el("np-email").value.trim() });

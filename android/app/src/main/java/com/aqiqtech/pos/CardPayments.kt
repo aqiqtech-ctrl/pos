@@ -33,7 +33,7 @@ import kotlin.concurrent.thread
 /**
  * Takes card taps on top of the cashier's Pay window (assets/card.js), without leaving the app.
  * The page keeps the payment ID until its order is saved, so every answer about a payment says
- * whether the card was charged: "approved", "failed" (not charged) or "unknown" (maybe charged).
+ * whether the card was charged: "approved", "declined" or "failed" (both not charged) or "unknown" (maybe charged).
  */
 class CardPayments(
     private val activity: ComponentActivity,
@@ -67,7 +67,7 @@ class CardPayments(
             sdk!!.verify(LoginData(email = email, code = code), object : VerifyEmailListener {
                 override fun onVerifyEmailSuccess(user: User) = ui {
                     saved.edit().putString(USER, user.userUUID).apply()
-                    connect(user) { answer("ready", "Ready. Press Tap card.", null, null) }
+                    connect(user) { answer("ready", "Ready. Press Pay now.", null, null) }
                 }
                 override fun onVerifyEmailFailure(verifyEmailFailure: VerifyEmailFailure) = login("Sign-in failed\n$verifyEmailFailure")
             })
@@ -192,7 +192,7 @@ class CardPayments(
                 override fun onReadingStarted() = Unit
                 override fun onReaderDisplayed() = Unit
                 override fun onReaderClosed() = Unit
-                override fun onReaderDismissed() = ui { if (paying == id && !cardRead) failed("Cancelled. The card was not charged.") }
+                override fun onReaderDismissed() = ui { if (paying == id && !cardRead) failed("") } // closed or timed out: nothing happened
             },
             sendTransactionListener = object : SendTransactionListener {
                 // "completed" only means the bank answered: a declined card also comes here
@@ -202,7 +202,7 @@ class CardPayments(
                         paying = null
                         reading = false
                         answer("approved", "Approved", id, terminal?.tid)
-                    } else if (result.equals("declined", ignoreCase = true)) failed("❌ Card declined. Not charged.")
+                    } else if (result.equals("declined", ignoreCase = true)) declined()
                     else unknown(id)
                 }
                 override fun onSendTransactionFailure(failure: SendTransactionFailure) =
@@ -216,12 +216,13 @@ class CardPayments(
     private fun info(text: String) = ui { answer("info", text, paying, null) }
     private fun login(text: String) = finished("login", text)
     private fun failed(text: String) = finished("failed", text)
+    private fun declined() = finished("declined", "❌ Card declined. Not charged. Try another card.\nالبطاقة مرفوضة ولم يتم الخصم. جرّب بطاقة أخرى")
     private fun unknown(id: String) = ui { paying = null; reading = false; answer("unknown", "No clear answer", id, null) }
     private fun finished(state: String, text: String) = ui {
         val id = paying
         paying = null
         reading = false
-        answer(state, text, id, null)
+        answer(state, text, id, terminal?.tid)
     }
     private fun attempt(block: () -> Unit) {
         try { block() } catch (e: Throwable) { failed("Something went wrong\n$e") }

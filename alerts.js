@@ -4,7 +4,7 @@
   ROLE_VIEWS.owner.push("alerts"); ROLE_VIEWS.manager.push("alerts");
   const link = document.querySelector('#nav [data-view="alerts"]');
   let latest = null;
-  const when = (d) => new Date(d).toLocaleString([], { timeZone: RZ, dateStyle: "short", timeStyle: "short" });
+  const when = (d) => new Date(d).toLocaleString(Lang.locale(), { timeZone: RZ, dateStyle: "short", timeStyle: "short" });
   const needs10 = (e) => (/sold_out|schema cache/i.test(errText(e)) ? new Error("Run 10_sold_out.sql in Supabase first.") : e);
   const badge = (n) => { const b = link.querySelector(".badge"); b.textContent = n; b.classList.toggle("hidden", !n); };
 

@@ -571,6 +571,7 @@ kcal | kcal | kcal
 // ---------- texts with a name or a number inside: [English, French, Spanish] ----------
 // $1 is copied as it is; ~1 is translated too.
 const PATTERNS = [
+  [/^(On sale|Show on the cashier menu|Show on the e-menu): (.+)$/, "~1 : $2", "~1: $2"],
   [/^(.+) kcal$/, "$1 kcal", "$1 kcal"],
   [/^VAT ([\d.]+)% ?\(included\)$/, "TVA $1 % (comprise)", "IVA $1 % (incluido)"],
   [/^VAT ([\d.]+)%$/, "TVA $1 %", "IVA $1 %"],
@@ -692,6 +693,7 @@ const Lang = {
   list: [["en", "us", "English"], ["es", "es", "Español"], ["fr", "fr", "Français"], ["ar", "sa", "العربية"]],
   ready: ["en", "es", "fr"], // Arabic: soon
   words: null,
+  locale: () => (Lang.cur === "en" ? [] : Lang.cur), // how dates are written
   load() {
     Lang.words = new Map(WORDS.trim().split("\n").map((l) => { const [en, fr, es] = l.split(" | "); return [en, { fr, es }]; }));
   },

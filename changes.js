@@ -63,6 +63,9 @@
   ].filter(Boolean).join("; ");
 
   const declineText = (d) => `${time(d.created_at)} Card declined, ${money(d.amount)} not charged · بطاقة مرفوضة`;
+  const HOW = { card: ["by card", "بالبطاقة"], cash: ["in cash", "نقدًا"], mixed: ["cash + card", "نقد وبطاقة"] };
+  // o.total can change later when items are added or removed, so the line gives no amount
+  const paidText = (o) => { const [en, ar] = HOW[o.payment_method] || ["", ""]; return `${time(o.created_at)} Then paid ${en} · تم الدفع ${ar}`; };
   // a sale whose card was declined and that nobody paid: not an order, so it has no number
   const unpaidHtml = (list) => {
     const last = list[list.length - 1];
@@ -70,7 +73,7 @@
         <span class="n">Not paid · ${time(last.created_at)}</span><span class="lt">${money(last.amount)}</span>
         <span class="addons"><span class="st bad">Declined · مرفوضة</span></span>
         <span class="addons">${last.items.map((l) => `${Number(l.qty)} × ${esc(l.name)}`).join(", ")}</span>
-        ${list.map((d) => `<span class="note">${declineText(d)}</span>`).join("")}
+        ${list.map((d) => `<span class="note">❌ ${declineText(d)}</span>`).join("")}
       </div>`;
   };
 
@@ -81,7 +84,8 @@
         <span class="n">#${o.order_no} · ${time(o.created_at)}</span><span class="lt">${money(o.total)}</span>
         <span class="addons">${statusHtml(o)}</span>
         <span class="addons">${o.lines.map((l) => `${Number(l.qty)} × ${esc(l.name)}`).join(", ") || "All items removed"}</span>
-        ${(o.declines || []).map((d) => `<span class="note">${declineText(d)}</span>`).join("")}
+        ${(o.declines || []).map((d) => `<span class="note">❌ ${declineText(d)}</span>`).join("")}
+        ${o.declines ? `<span class="note"><b>✅ ${paidText(o)}</b></span>` : ""}
         ${(o.changes || []).map((c) => `<span class="note">${esc(changeText(c))}</span>`).join("")}
       </button>`]);
     if (!s) Object.values(unpaid).forEach((l) => rows.push([l[l.length - 1].created_at, unpaidHtml(l)]));
@@ -96,7 +100,7 @@
       <p>${statusHtml(o)} <span class="muted small">${time(o.created_at)}</span></p>
       ${o.lines.map((l) => `<div class="summary-row"><span>${Number(l.qty)} × ${esc(l.name)}${l.addons.length ? `<br><span class="muted small">+ ${l.addons.map(esc).join(", ")}</span>` : ""}</span><b>${money(l.unit * l.qty)}</b></div>`).join("")}
       <div class="summary-row" style="border-top:1px dashed var(--line)"><span>Total</span><b>${withCur(money(o.total), esc(S.biz.currency))}</b></div>
-      ${(o.declines || []).length ? `<div class="ask">Payment · الدفع</div>${o.declines.map((d) => `<p class="small" style="margin:0 0 4px">❌ ${declineText(d)}</p>`).join("")}<p class="small" style="margin:0 0 8px">✅ ${time(o.created_at)} Paid ${money(o.total)} · تم الدفع</p>` : ""}
+      ${(o.declines || []).length ? `<div class="ask">Payment · الدفع</div>${o.declines.map((d) => `<p class="small" style="margin:0 0 4px">❌ ${declineText(d)}</p>`).join("")}<p class="small" style="margin:0 0 8px">✅ ${paidText(o)}</p>` : ""}
       ${(o.changes || []).length ? `<div class="ask">What changed · التعديلات</div>${o.changes.map((c) => `<p class="small" style="margin:0 0 8px"><b>${time(c.created_at)}</b> ${esc(changeText(c))}<br><span class="muted">Total ${money(c.old_total)} → ${money(c.new_total)}</span></p>`).join("")}` : ""}
       ${live ? `<button class="btn block" id="od-print">Print receipt · طباعة الفاتورة</button>
         <button class="btn primary block" id="od-edit" style="margin-top:8px">Add or remove items · إضافة أو حذف</button>` : ""}

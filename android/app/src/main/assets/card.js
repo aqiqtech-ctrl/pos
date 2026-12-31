@@ -177,6 +177,25 @@
     };
 
     // no news from the app for 5 minutes. The clock starts again with every message
+    // ---------- refund: the page (changes.js) asks after the manager's PIN. {state: approved | failed | unknown, text} ----------
+    let refund = null;
+    if (LIVE) window.AqiqRefund = (r, show) => new Promise((done) => {
+      const stop = (text) => done({ state: "failed", text }); // before any money moves
+      if (busy || refund || read()) return stop("Finish the open card payment first.");
+      if (!tapReady()) return stop("This device's NearPay terminal isn't signed in for this shop.");
+      const end = (res) => { clearTimeout(refund.timer); refund = null; done(res); };
+      const later = () => { clearTimeout(refund.timer); refund.timer = setTimeout(() => { send({ type: "card-cancel", id: r.id }); end({ state: "unknown" }); }, 300000); };
+      refund = { id: r.id, on(m) {
+        if (m.state === "info") { later(); return show(m.text); }
+        if (m.state === "refunded") return end({ state: "approved" });
+        if (m.state === "unknown") return end({ state: "unknown" });
+        end({ state: "failed", text: m.state === "declined" ? "The bank declined the refund. Use the same card or phone that paid."
+          : m.state === "login" ? "Sign in to NearPay first: make an order, press Pay, then Card." : m.text });
+      } };
+      later();
+      send({ type: "card-refund", id: r.id, paymentId: r.paymentId, amount: r.halalas });
+    });
+
     function wait(id) { clearTimeout(timer); timer = setTimeout(() => unknown(id), 300000); }
 
     // ---------- 2. answers from the app ----------
@@ -184,6 +203,8 @@
     AqiqAndroid.onmessage = (event) => {
       let m;
       try { m = JSON.parse(event.data); } catch { return; }
+      if (refund && m.id === refund.id) return refund.on(m);
+      if (m.state === "refunded") return; // answered too late: a manager settles it in Orders
       const p = read(), mine = p && m.id === p.id;
       if (m.state === "approved") { if (mine) { write({ ...p, state: "approved", tid: m.tid }); finish(); }
         else alert(`A card payment was approved after it was closed here. Refund it in NearPay, or tell the manager.\nPayment ID: ${m.id}`);

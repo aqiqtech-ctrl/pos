@@ -108,6 +108,7 @@ class MainActivity : ComponentActivity() {
                 "card-code" -> { page = reply; cards.sendCode(data.optString("email")) }
                 "card-login" -> { page = reply; cards.signIn(data.optString("email"), data.optString("code")) }
                 "card-pay" -> { page = reply; cards.pay(data.optString("id"), data.optLong("amount")) }
+                "card-refund" -> { page = reply; cards.refund(data.optString("id"), data.optString("paymentId"), data.optLong("amount")) }
                 "card-cancel" -> cards.cancel(data.optString("id"))
             }
         }

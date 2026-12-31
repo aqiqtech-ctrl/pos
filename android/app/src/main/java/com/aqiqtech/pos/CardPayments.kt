@@ -15,9 +15,11 @@ import io.nearpay.terminalsdk.data.dto.LoginData
 import io.nearpay.terminalsdk.data.dto.OtpResponse
 import io.nearpay.terminalsdk.data.dto.Pagination
 import io.nearpay.terminalsdk.data.dto.PurchaseResponse
+import io.nearpay.terminalsdk.data.dto.RefundResponse
 import io.nearpay.terminalsdk.listeners.ConnectTerminalListener
 import io.nearpay.terminalsdk.listeners.GetTerminalsListener
 import io.nearpay.terminalsdk.listeners.ReadCardListener
+import io.nearpay.terminalsdk.listeners.RefundTransactionListener
 import io.nearpay.terminalsdk.listeners.SendOTPEmailListener
 import io.nearpay.terminalsdk.listeners.SendTransactionListener
 import io.nearpay.terminalsdk.listeners.TerminalSDKInitializationListener
@@ -26,6 +28,7 @@ import io.nearpay.terminalsdk.listeners.failures.ConnectTerminalFailure
 import io.nearpay.terminalsdk.listeners.failures.GetTerminalsFailure
 import io.nearpay.terminalsdk.listeners.failures.OTPEmailFailure
 import io.nearpay.terminalsdk.listeners.failures.ReadCardFailure
+import io.nearpay.terminalsdk.listeners.failures.RefundTransactionFailure
 import io.nearpay.terminalsdk.listeners.failures.SendTransactionFailure
 import io.nearpay.terminalsdk.listeners.failures.VerifyEmailFailure
 import kotlin.concurrent.thread
@@ -74,19 +77,24 @@ class CardPayments(
         }
     }
 
-    fun pay(id: String, amount: Long) {
+    fun pay(id: String, amount: Long) = begin(id, amount) { purchase(id, amount) }
+
+    /** Gives a payment back to the card that made it. The answer is "refunded", "declined", "failed" or "unknown". */
+    fun refund(id: String, paymentId: String, amount: Long) = begin(id, amount) { giveBack(id, paymentId, amount) }
+
+    private fun begin(id: String, amount: Long, tap: () -> Unit) {
         if (paying != null) return answer("failed", "Another card payment is still open.", id, null)
         paying = id
         if (amount <= 0) return failed("Wrong amount")
         whenStarted {
-            if (terminal != null) return@whenStarted purchase(id, amount)
+            if (terminal != null) return@whenStarted tap()
             val userId = saved.getString(USER, null)
                 ?: return@whenStarted login("Sign in once with the email assigned to this shop's ${if (BuildConfig.CARD_LIVE) "" else "sandbox "}terminal in NearPay.")
             info("Connecting to NearPay…")
             thread {
                 try {
                     val user = sdk!!.getUserByUUID(userId)
-                    ui { connect(user) { purchase(id, amount) } }
+                    ui { connect(user) { tap() } }
                 } catch (e: Throwable) {
                     login("Sign in to NearPay again.\n${e.message}")
                 }
@@ -170,9 +178,47 @@ class CardPayments(
     }
 
     // ---------- the tap ----------
+    private fun cardListener(id: String) = object : ReadCardListener {
+        private var cardRead = false
+        override fun onReadCardSuccess() = ui { cardRead = true; info("Card read. Waiting for the bank…") }
+        override fun onReadCardFailure(readCardFailure: ReadCardFailure) = ui { if (!cardRead) failed("Card not read\n$readCardFailure") }
+        override fun onReaderWaiting() = info("Hold the card on the back of the device…")
+        override fun onReaderReading() = info("Reading the card, keep it still…")
+        override fun onReaderRetry() = info("Try the card again.")
+        override fun onPinEntering() = info("Enter the PIN.")
+        override fun onReaderError(error: String?) = info("Reader: ${error ?: "unknown error"}")
+        override fun onReaderFinished() = Unit
+        override fun onReadingStarted() = Unit
+        override fun onReaderDisplayed() = Unit
+        override fun onReaderClosed() = Unit
+        override fun onReaderDismissed() = ui { if (paying == id && !cardRead) failed("") } // closed or timed out: nothing happened
+    }
+
+    private fun giveBack(id: String, paymentId: String, amount: Long) {
+        if (paying != id) return
+        reading = true
+        info("Hold the same card on the back of the device…")
+        try { terminal!!.refund(
+            amount = amount,
+            scheme = null,
+            intentUUID = paymentId,
+            refundUUID = id,
+            customerReferenceNumber = paymentId,
+            readCardListener = cardListener(id),
+            refundTransactionListener = object : RefundTransactionListener {
+                override fun onRefundTransactionCompleted(refundResponse: RefundResponse) = ui {
+                    val result = refundResponse.status
+                    if (result.equals("approved", ignoreCase = true)) finished("refunded", "Refunded")
+                    else if (result.equals("declined", ignoreCase = true)) declined()
+                    else unknown(id)
+                }
+                override fun onRefundTransactionFailure(refundTransactionFailure: RefundTransactionFailure) = unknown(id)
+            },
+        ) } catch (e: Throwable) { unknown(id) }
+    }
+
     private fun purchase(id: String, amount: Long) {
         if (paying != id) return
-        var cardRead = false
         reading = true
         info("Hold the card on the back of the device…")
         try { terminal!!.purchase(
@@ -180,20 +226,7 @@ class CardPayments(
             scheme = null,
             intentUUID = id,
             customerReferenceNumber = id,
-            readCardListener = object : ReadCardListener {
-                override fun onReadCardSuccess() = ui { cardRead = true; info("Card read. Waiting for the bank…") }
-                override fun onReadCardFailure(readCardFailure: ReadCardFailure) = ui { if (!cardRead) failed("Card not read\n$readCardFailure") }
-                override fun onReaderWaiting() = info("Hold the card on the back of the device…")
-                override fun onReaderReading() = info("Reading the card, keep it still…")
-                override fun onReaderRetry() = info("Try the card again.")
-                override fun onPinEntering() = info("Enter the PIN.")
-                override fun onReaderError(error: String?) = info("Reader: ${error ?: "unknown error"}")
-                override fun onReaderFinished() = Unit
-                override fun onReadingStarted() = Unit
-                override fun onReaderDisplayed() = Unit
-                override fun onReaderClosed() = Unit
-                override fun onReaderDismissed() = ui { if (paying == id && !cardRead) failed("") } // closed or timed out: nothing happened
-            },
+            readCardListener = cardListener(id),
             sendTransactionListener = object : SendTransactionListener {
                 // "completed" only means the bank answered: a declined card also comes here
                 override fun onSendTransactionCompleted(purchaseResponse: PurchaseResponse) = ui {

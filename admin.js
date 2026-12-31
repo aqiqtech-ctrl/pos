@@ -432,7 +432,14 @@ VIEWS.orders = async () => {
         .gte("created_at", dayStartIso(from)).order("created_at", { ascending: false }).limit(1000));
       changes.reverse().forEach((c) => (why[c.order_id] ||= []).push(changeText(c)));
     }
-    rows.forEach((r) => (r.why = (why[r.id] || []).join(" / ")));
+    // declined cards. Before 15_card_declines.sql is run there are none
+    let dq = db.from("card_declines").select("*").eq("business_id", A.biz.id)
+      .gte("created_at", dayStartIso(from)).lt("created_at", dayEndIso(to)).order("created_at", { ascending: false }).limit(1000);
+    if ($("o-branch").value) dq = dq.eq("branch_id", $("o-branch").value);
+    const declines = (await dq).data || [], tries = {};
+    declines.forEach((d) => { if (d.order_id) tries[d.order_id] = (tries[d.order_id] || 0) + 1; });
+    const unpaid = declines.filter((d) => !d.order_id);
+    rows.forEach((r) => (r.why = [tries[r.id] ? `Card declined${tries[r.id] > 1 ? ` ${tries[r.id]} times` : ""}, then paid` : "", ...(why[r.id] || [])].filter(Boolean).join(" / ")));
     const total = rows.filter((r) => r.status === "paid").reduce((s, r) => s + Number(r.total), 0);
     $("o-body").innerHTML = `<p class="muted small">${rows.length} orders · paid total ${withCur(money(total), A.biz.currency)}</p>` + table([
       { label: "#", get: (r) => r.order_no },
@@ -443,7 +450,14 @@ VIEWS.orders = async () => {
       { label: "Payment", get: (r) => PAY[r.payment_method] || r.payment_method },
       { label: "Status", html: (r) => orderPill(r) + (r.why ? `<div class="muted small">${esc(r.why)}</div>` : "") },
       { label: "Total", num: true, get: (r) => money(r.total) },
-    ], rows, { onRow: true, empty: "No orders in this period." });
+    ], rows, { onRow: true, empty: "No orders in this period." }) + (unpaid.length ? `<div class="sub-h">Declined cards, not paid</div>
+      <p class="muted small">The card was not charged and there is no order, so these are not in the sales.</p>` + table([
+      { label: "Time", get: (d) => new Date(d.created_at).toLocaleString([], { timeZone: RZ }) },
+      { label: "Branch", get: (d) => branchName(d.branch_id) },
+      { label: "Items", get: (d) => d.items.map((x) => `${qty(x.qty)} × ${x.name}`).join(", ") },
+      { label: "Status", html: () => pill("Declined", "bad") },
+      { label: "Amount", num: true, get: (d) => money(d.amount) },
+    ], unpaid, {}) : "");
     bindRows($("o-body"), rows, orderDetail);
   });
   ["o-branch", "o-range", "o-from", "o-to", "o-status", "o-type"].forEach((id) => ($(id).onchange = load));
@@ -467,6 +481,7 @@ const changeText = (c) => [
 async function orderDetail(o) {
   const lines = await q(db.from("order_lines").select("*, order_line_addons(name, price)").eq("order_id", o.id));
   const changes = o.changed_at ? await q(db.from("order_changes").select("*").eq("order_id", o.id).order("created_at")) : [];
+  const declines = (await db.from("card_declines").select("amount, created_at").eq("order_id", o.id).order("created_at")).data || [];
   const staff = changes.length ? await q(db.from("business_members").select("user_id, full_name, email").eq("business_id", A.biz.id)) : [];
   const who = (id) => { const m = staff.find((x) => x.user_id === id); return m?.full_name || m?.email || "Former staff"; };
   const signed = (n) => (n > 0 ? "+" : "−") + money(Math.abs(n));
@@ -488,6 +503,8 @@ async function orderDetail(o) {
     </table>
     <p>${orderPill(o)} ${o.status === "void" && o.voided_at ? new Date(o.voided_at).toLocaleString([], { timeZone: RZ }) : ""}</p>
     ${o.status === "paid" && lines.length ? `<button type="button" class="btn" id="o-print">Print receipt · طباعة الفاتورة</button>` : ""}
+    ${declines.length ? `<div class="sub-h">Declined cards before it was paid</div>${declines.map((d) =>
+      `<div>${new Date(d.created_at).toLocaleString([], { timeZone: RZ })} · ${money(d.amount)} not charged</div>`).join("")}` : ""}
     ${changes.length ? `<div class="sub-h">Changes to this order</div>${changesHtml}` : ""}`;
   openModal({
     title: `Order #${o.order_no}`, html,

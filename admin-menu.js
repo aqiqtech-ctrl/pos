@@ -590,9 +590,9 @@ async function productForm(p = {}) {
   family.forEach(addSize);
   $("size-add").onclick = () => {
     const used = [...$("size-rows").querySelectorAll("input[list]")].map((i) => i.value.trim().toLowerCase());
-    if (used.length) return addSize({ size_name: ["Small", "Medium", "Large"].find((n) => !used.includes(n.toLowerCase())) || "" });
-    addSize({ id: p.id, size_name: "Small", price: priceBox.value, calories: calBox.value });
-    addSize({ size_name: "Large" });
+    if (used.length) return addSize({ size_name: T(["Small", "Medium", "Large"].find((n) => !used.includes(n.toLowerCase()) && !used.includes(T(n).toLowerCase())) || "") });
+    addSize({ id: p.id, size_name: T("Small"), price: priceBox.value, calories: calBox.value });
+    addSize({ size_name: T("Large") });
   };
 
   savePicture = bindPictureField(p.image_url);

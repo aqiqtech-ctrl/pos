@@ -140,6 +140,7 @@
   renderTotals = function () {
     if (!ed) return normalTotals();
     drawBox();
+    $("t-vat-row").classList.toggle("hidden", !ed.order.vat_enabled);
     const p = preview();
     $("t-sub").previousElementSibling.textContent = "Already paid";
     $("t-sub").textContent = money(ed.order.total);

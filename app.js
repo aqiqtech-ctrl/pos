@@ -32,7 +32,7 @@ const S = {
 // ---------- tiny helpers ----------
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const money = (n) => Number(n || 0).toFixed(2);
+const money = (n) => Number(n || 0).toFixed(curDec(S.biz?.currency));
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 
 function show(view) {
@@ -210,6 +210,8 @@ async function boot() {
     db.from("branches").select("*").eq("business_id", S.member.business_id).eq("is_active", true).order("is_main", { ascending: false }),
   ]);
   S.biz = biz;
+  Profile.use(biz);
+  document.querySelectorAll(".js-cur").forEach((x) => (x.textContent = curSign(biz.currency)));
   // a cashier assigned to one branch only sees that branch
   S.branches = (branches || []).filter((b) => !active.branch_id || b.id === active.branch_id);
 
@@ -240,10 +242,32 @@ $("nolink-check").onclick = async (e) => {
     if (!$("view-nolink").classList.contains("hidden")) $("nolink-error").textContent = "Not added yet. Check that the email in Staff is spelled exactly like the one above.";
   } finally { btn.disabled = false; }
 };
-$("nolink-new").onclick = (e) => { e.preventDefault(); show("view-setup"); };
+$("nolink-new").onclick = (e) => { e.preventDefault(); drawSetup(); show("view-setup"); };
 $("setup-back").onclick = (e) => { e.preventDefault(); show("view-nolink"); };
 
 // ---------- create business ----------
+const optionsHtml = (list, on) => list.map(([v, l]) => `<option value="${esc(v)}" ${v === on ? "selected" : ""}>${esc(l)}</option>`).join("");
+// language, currency and time zone; names are shown in the chosen language
+function drawSetup() {
+  if ($("s-branch").value === "Main branch") $("s-branch").value = T("Main branch");
+  const cur = $("s-currency").value, zone = $("s-zone").value;
+  const choose = [["", T("Choose…")]];
+  $("s-lang").innerHTML = optionsHtml(Profile.languages, Lang.cur);
+  $("s-currency").innerHTML = optionsHtml([...choose, ...Profile.currencies()], cur);
+  $("s-zone").innerHTML = optionsHtml([...choose, ...Profile.zones()], zone);
+}
+$("s-lang").onchange = (e) => {
+  const old = T("Main branch");
+  Lang.set(e.target.value);
+  if ($("s-branch").value === old) $("s-branch").value = T("Main branch");
+  drawSetup();
+};
+$("s-currency").onchange = (e) => { $("s-zone").value = Profile.zoneOf(e.target.value) || ""; };
+$("s-vat").onchange = () => {
+  const on = $("s-vat").checked;
+  document.querySelectorAll(".js-vat").forEach((x) => x.classList.toggle("hidden", !on));
+  $("s-vat-rate").required = on;
+};
 $("setup-form").onsubmit = async (e) => {
   e.preventDefault();
   $("setup-error").textContent = "";
@@ -256,11 +280,14 @@ $("setup-form").onsubmit = async (e) => {
       p_business_type: $("s-type").value,
       p_main_branch: $("s-branch").value.trim(),
       p_vat_enabled: $("s-vat").checked,
-      p_vat_rate: Number($("s-vat-rate").value || 0),
+      p_vat_rate: $("s-vat").checked ? Number($("s-vat-rate").value || 0) : 0,
       p_vat_mode: $("s-vat-mode").value,
       p_owner_name: $("s-owner").value.trim() || null,
     });
     if (error) throw error;
+    const { data: saved, error: e1 } = await db.from("businesses")
+      .update({ language: $("s-lang").value, currency: $("s-currency").value, time_zone: $("s-zone").value }).eq("id", bizId).select("id");
+    if (e1 || !saved.length) alert(T("The business was created, but its language, currency and time zone were not saved. Set them in Management → Business settings before you sell."));
     if ($("s-sample").checked) {
       const { error: e2 } = await db.rpc("load_sample_menu", { p_business_id: bizId });
       if (e2) toast("Business created, but the sample menu failed: " + errText(e2), "warn");
@@ -597,6 +624,7 @@ function renderCart() {
 function renderTotals() {
   const t = calcTotals();
   const vatOn = S.biz.vat_enabled && Number(S.biz.vat_rate) > 0;
+  $("t-vat-row").classList.toggle("hidden", !vatOn);
   $("t-vat-label").textContent = vatOn
     ? `VAT ${Number(S.biz.vat_rate)}% ${S.biz.vat_mode === "inclusive" ? "(included)" : ""}` : "VAT";
   $("t-sub").textContent = money(t.sub);

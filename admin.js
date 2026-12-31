@@ -14,7 +14,7 @@ const A = {
 // ---------- helpers ----------
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const money = (n) => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (n) => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: curDec(A.biz?.currency), maximumFractionDigits: curDec(A.biz?.currency) });
 const qty = (n) => Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 3 });
 const isOwner = () => A.member?.role === "owner";
 const isAcc = () => A.member?.role === "accountant";
@@ -26,7 +26,7 @@ const ROLE_VIEWS = {
 };
 const canSee = (v) => (ROLE_VIEWS[A.member?.role] || []).includes(v);
 const store = { set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
-// Days and times are always Saudi time (RZ, from receipt.js), like the database, whatever the computer's clock says.
+// Days and times are always the shop's time (RZ, from receipt.js), like the database, whatever the computer's clock says.
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: RZ }); // YYYY-MM-DD
 const addDays = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 const branchName = (id) => A.branches.find((b) => b.id === id)?.name || "—";
@@ -53,8 +53,8 @@ async function run(fn) {
 }
 
 function csvDownload(filename, rows) {
-  const csv = rows.map((r) => r.map((v) => {
-    const s = String(v ?? "");
+  const csv = rows.map((r, i) => r.map((v) => {
+    const s = String((i ? v : T(v)) ?? "");
     return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   }).join(",")).join("\n");
   const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }); // BOM so Excel shows Arabic
@@ -73,6 +73,7 @@ function printHtml(title, html) {
     th,td{border:1px solid #ccc;padding:8px;text-align:left}th{background:#f4f4f4}.r{text-align:right}h1{margin:0 0 4px}</style>
     </head><body>${html}<script>window.onload=()=>window.print()<\/script></body></html>`);
   w.document.close();
+  if (Lang.cur !== "en") Lang.apply(w.document.body);
 }
 
 // ---------- modal form ----------
@@ -259,6 +260,7 @@ async function boot() {
 
   await run(async () => {
     A.biz = await q(db.from("businesses").select("*").eq("id", m.business_id).single());
+    Profile.use(A.biz);
     await loadLookups();
   });
   $("gate").classList.add("hidden");
@@ -333,8 +335,16 @@ function readRange(prefix) {
   if (!$(prefix + "-to").value) $(prefix + "-to").value = t;
   return [$(prefix + "-from").value, $(prefix + "-to").value];
 }
-// date range in Saudi time -> ISO timestamps for filtering created_at
-const dayStartIso = (d) => new Date(d + "T00:00:00+03:00").toISOString();
+// date range in the shop's time -> ISO timestamps for filtering created_at
+const zoneOffset = (ms) => { // how far the shop's clock is ahead of UTC at that moment
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: RZ, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric",
+    hour: "numeric", minute: "numeric", second: "numeric" }).formatToParts(ms).map((x) => [x.type, Number(x.value)]));
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - ms;
+};
+const dayStartIso = (d) => { // twice, for the days when the clocks change
+  const t = Date.parse(d + "T00:00:00Z");
+  return new Date(t - zoneOffset(t - zoneOffset(t))).toISOString();
+};
 const dayEndIso = (d) => dayStartIso(addDays(d, 1));
 
 function table(columns, rows, { onRow, empty = "Nothing here yet." } = {}) {
@@ -1079,24 +1089,28 @@ VIEWS.settings = async () => {
           { key: "name_ar", label: "Arabic name", value: b.name_ar, dir: "rtl" },
           { key: "business_type", label: "Business type", type: "select", value: b.business_type, options: [
             ["restaurant", "Restaurant"], ["coffee_shop", "Coffee shop"], ["drive_thru", "Drive-through window"], ["dine_in", "Dine-in"], ["convenience_store", "Convenience store"], ["other", "Other"]] },
-          { key: "currency", label: "Currency", value: b.currency, required: true },
-          { key: "vat_enabled", label: "Charge VAT", type: "checkbox", value: b.vat_enabled },
+          { key: "language", label: "Language", type: "select", value: b.language || "en", options: Profile.languages },
+          { key: "currency", label: "Currency", type: "select", value: b.currency, options: Profile.currencies(b.currency) },
+          { key: "time_zone", label: "Time zone", type: "select", value: b.time_zone || "Asia/Riyadh", options: Profile.zones(b.time_zone), full: true },
+          { key: "vat_enabled", label: "Do you charge VAT or tax?", type: "checkbox", value: b.vat_enabled, full: true },
           { key: "vat_rate", label: "VAT rate %", type: "number", step: "0.01", value: b.vat_rate },
           { key: "vat_mode", label: "Menu prices are", type: "select", value: b.vat_mode, options: [["inclusive", "VAT included"], ["exclusive", "VAT added on top"]] },
           { key: "vat_number", label: "VAT registration no. (on receipts)", value: b.vat_number },
         ].map(fieldHtml).join("")}
         <p class="muted small full">VAT changes apply to new orders only. Past orders keep the VAT they were sold with.</p>
+        <p class="muted small full">Changing the currency changes only its sign. It does not convert your prices or past orders.</p>
         <div class="full"><button class="btn primary" type="submit">Save settings</button></div>
       </form>
     </div>`;
   $("set-form").onsubmit = (e) => { e.preventDefault(); run(async () => {
     await q(db.from("businesses").update({
       name: val("name"), name_ar: val("name_ar"), business_type: val("business_type"), currency: val("currency"),
+      language: val("language"), time_zone: val("time_zone"),
       vat_enabled: val("vat_enabled"), vat_rate: val("vat_rate") ?? 0, vat_mode: val("vat_mode"), vat_number: val("vat_number"),
     }).eq("id", A.biz.id));
     toast("Settings saved");
     A.biz = await q(db.from("businesses").select("*").eq("id", A.biz.id).single());
-    $("side-biz").textContent = A.biz.name;
+    location.reload(); // the whole portal in the new language, currency and time
   }); };
 };
 

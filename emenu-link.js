@@ -5,6 +5,7 @@
   const branches = VIEWS.branches;
   VIEWS.branches = async () => {
     await branches();
+    if (A.biz.currency !== "SAR") return; // online payment works in Saudi Arabia only
     const list = A.branches.filter((b) => b.is_active);
     const box = document.createElement("div");
     box.innerHTML = `<h3 style="margin-top:28px">Customer e-menu · المنيو الإلكتروني</h3>

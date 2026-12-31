@@ -41,8 +41,8 @@ class MainActivity : ComponentActivity() {
     private val askCardPermissions =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { cards.onPermissionsAnswered() }
     private val cards: CardPayments by lazy {
-        CardPayments(this, { askCardPermissions.launch(it) }) { state, text ->
-            page?.postMessage(JSONObject().put("state", state).put("text", text).toString())
+        CardPayments(this, { askCardPermissions.launch(it) }) { state, text, id, tid ->
+            page?.postMessage(JSONObject().put("state", state).put("text", text).put("id", id).put("tid", tid).toString())
         }
     }
 
@@ -107,12 +107,13 @@ class MainActivity : ComponentActivity() {
                 "print" -> print(data.optDouble("w", 80.0), data.optDouble("h", 200.0))
                 "card-code" -> { page = reply; cards.sendCode(data.optString("email")) }
                 "card-login" -> { page = reply; cards.signIn(data.optString("email"), data.optString("code")) }
-                "card-pay" -> { page = reply; cards.pay(data.optLong("amount")) }
+                "card-pay" -> { page = reply; cards.pay(data.optString("id"), data.optLong("amount")) }
+                "card-cancel" -> cards.cancel(data.optString("id"))
             }
         }
         WebViewCompat.addDocumentStartJavaScript(web, PRINT_SCRIPT, origins)
         val cardScript = assets.open("card.js").bufferedReader().use { it.readText() }
-        WebViewCompat.addDocumentStartJavaScript(web, cardScript, origins)
+        WebViewCompat.addDocumentStartJavaScript(web, "window.AQIQ_CARD_LIVE = ${BuildConfig.CARD_LIVE};\n$cardScript", origins)
     }
 
     private fun print(widthMm: Double, heightMm: Double) {

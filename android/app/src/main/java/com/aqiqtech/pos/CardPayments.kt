@@ -28,25 +28,25 @@ import io.nearpay.terminalsdk.listeners.failures.OTPEmailFailure
 import io.nearpay.terminalsdk.listeners.failures.ReadCardFailure
 import io.nearpay.terminalsdk.listeners.failures.SendTransactionFailure
 import io.nearpay.terminalsdk.listeners.failures.VerifyEmailFailure
-import java.util.UUID
 import kotlin.concurrent.thread
 
 /**
  * Takes card taps on top of the cashier's Pay window (assets/card.js), without leaving the app.
- * SANDBOX only. Before production, an approved payment must be saved with its order, so that a
- * failed save can never lead to charging the customer twice.
+ * The page keeps the payment ID until its order is saved, so every answer about a payment says
+ * whether the card was charged: "approved", "failed" (not charged) or "unknown" (maybe charged).
  */
 class CardPayments(
     private val activity: ComponentActivity,
     private val askPermissions: (Array<String>) -> Unit,
-    private val answer: (state: String, text: String) -> Unit,
+    private val answer: (state: String, text: String, id: String?, tid: String?) -> Unit,
 ) {
     private val saved = activity.getSharedPreferences("nearpay", Context.MODE_PRIVATE)
     private var sdk: TerminalSDK? = null
     private var ready = false
     private var terminal: Terminal? = null
     private var afterStart: (() -> Unit)? = null
-    private var paying = false
+    private var reading = false
+    private var paying: String? = null // the payment ID the page is waiting for
 
     // ---------- called by the page ----------
     fun sendCode(email: String) {
@@ -67,31 +67,35 @@ class CardPayments(
             sdk!!.verify(LoginData(email = email, code = code), object : VerifyEmailListener {
                 override fun onVerifyEmailSuccess(user: User) = ui {
                     saved.edit().putString(USER, user.userUUID).apply()
-                    connect(user) { answer("ready", "Ready. Press Tap card.") }
+                    connect(user) { answer("ready", "Ready. Press Tap card.", null, null) }
                 }
                 override fun onVerifyEmailFailure(verifyEmailFailure: VerifyEmailFailure) = login("Sign-in failed\n$verifyEmailFailure")
             })
         }
     }
 
-    fun pay(amount: Long) {
+    fun pay(id: String, amount: Long) {
+        if (paying != null) return answer("failed", "Another card payment is still open.", id, null)
+        paying = id
         if (amount <= 0) return failed("Wrong amount")
-        if (paying) return
         whenStarted {
-            if (terminal != null) return@whenStarted purchase(amount)
-            val id = saved.getString(USER, null)
+            if (terminal != null) return@whenStarted purchase(id, amount)
+            val userId = saved.getString(USER, null)
                 ?: return@whenStarted login("Sign in once with the email assigned to the NearPay test terminal.")
             info("Connecting to NearPay…")
             thread {
                 try {
-                    val user = sdk!!.getUserByUUID(id)
-                    ui { connect(user) { purchase(amount) } }
+                    val user = sdk!!.getUserByUUID(userId)
+                    ui { connect(user) { purchase(id, amount) } }
                 } catch (e: Throwable) {
                     login("Sign in to NearPay again.\n${e.message}")
                 }
             }
         }
     }
+
+    /** Drops a payment that has not reached the card reader yet. */
+    fun cancel(id: String) { if (paying == id && !reading) paying = null }
 
     // ---------- start ----------
     private fun whenStarted(next: () -> Unit) {
@@ -116,7 +120,7 @@ class CardPayments(
         try {
             sdk = TerminalSDK.Builder()
                 .activity(activity)
-                .environment(SdkEnvironment.SANDBOX)
+                .environment(if (BuildConfig.CARD_LIVE) SdkEnvironment.PRODUCTION else SdkEnvironment.SANDBOX)
                 .googleCloudProjectNumber(GOOGLE_CLOUD_PROJECT)
                 .country(Country.SA)
                 .initializationListener(object : TerminalSDKInitializationListener {
@@ -147,6 +151,8 @@ class CardPayments(
             override fun onGetTerminalsSuccess(terminalsConnection: List<TerminalConnection>, pagination: Pagination) = ui {
                 val first = terminalsConnection.firstOrNull()
                 if (first == null) failed("No terminal is assigned to this email in NearPay.")
+                // each terminal pays into its own bank account, so never guess between two
+                else if (terminalsConnection.size > 1) failed("More than one terminal is assigned to this email. Keep only this shop's terminal on it in NearPay.")
                 else attempt {
                     first.connect(activity, object : ConnectTerminalListener {
                         override fun onConnectTerminalSuccess(terminal: Terminal) = ui {
@@ -164,19 +170,19 @@ class CardPayments(
     }
 
     // ---------- the tap ----------
-    private fun purchase(amount: Long) = attempt {
-        val id = UUID.randomUUID().toString()
+    private fun purchase(id: String, amount: Long) {
+        if (paying != id) return
         var cardRead = false
-        paying = true
+        reading = true
         info("Hold the card on the back of the device…")
-        terminal!!.purchase(
+        try { terminal!!.purchase(
             amount = amount,
             scheme = null,
             intentUUID = id,
-            customerReferenceNumber = "aqiq-test",
+            customerReferenceNumber = id,
             readCardListener = object : ReadCardListener {
                 override fun onReadCardSuccess() = ui { cardRead = true; info("Card read. Waiting for the bank…") }
-                override fun onReadCardFailure(readCardFailure: ReadCardFailure) = failed("Card not read\n$readCardFailure")
+                override fun onReadCardFailure(readCardFailure: ReadCardFailure) = ui { if (!cardRead) failed("Card not read\n$readCardFailure") }
                 override fun onReaderWaiting() = info("Hold the card on the back of the device…")
                 override fun onReaderReading() = info("Reading the card, keep it still…")
                 override fun onReaderRetry() = info("Try the card again.")
@@ -186,28 +192,37 @@ class CardPayments(
                 override fun onReadingStarted() = Unit
                 override fun onReaderDisplayed() = Unit
                 override fun onReaderClosed() = Unit
-                override fun onReaderDismissed() = ui { if (paying && !cardRead) failed("Cancelled. The card was not charged.") }
+                override fun onReaderDismissed() = ui { if (paying == id && !cardRead) failed("Cancelled. The card was not charged.") }
             },
             sendTransactionListener = object : SendTransactionListener {
                 // "completed" only means the bank answered: a declined card also comes here
                 override fun onSendTransactionCompleted(purchaseResponse: PurchaseResponse) = ui {
-                    paying = false
-                    val result = purchaseResponse.status ?: "no status"
-                    val details = "Amount: ${purchaseResponse.details.amount}\nID: $id"
-                    if (result.equals("approved", ignoreCase = true)) answer("approved", "✅ APPROVED (test)\n$details")
-                    else answer("failed", "❌ NOT APPROVED: $result\n$details")
+                    val result = purchaseResponse.status
+                    if (result.equals("approved", ignoreCase = true)) {
+                        paying = null
+                        reading = false
+                        answer("approved", "Approved", id, terminal?.tid)
+                    } else if (result.equals("declined", ignoreCase = true)) failed("❌ Card declined. Not charged.")
+                    else unknown(id)
                 }
                 override fun onSendTransactionFailure(failure: SendTransactionFailure) =
-                    failed("No answer from the bank. Check NearPay before charging again.\nID: $id\n$failure")
+                    unknown(id)
             },
-        )
+        ) } catch (e: Throwable) { unknown(id) }
     }
 
     // ---------- helpers ----------
     private fun ui(block: () -> Unit) = activity.runOnUiThread { if (!activity.isDestroyed) block() }
-    private fun info(text: String) = ui { answer("info", text) }
-    private fun login(text: String) = ui { answer("login", text) }
-    private fun failed(text: String) = ui { paying = false; answer("failed", text) }
+    private fun info(text: String) = ui { answer("info", text, paying, null) }
+    private fun login(text: String) = finished("login", text)
+    private fun failed(text: String) = finished("failed", text)
+    private fun unknown(id: String) = ui { paying = null; reading = false; answer("unknown", "No clear answer", id, null) }
+    private fun finished(state: String, text: String) = ui {
+        val id = paying
+        paying = null
+        reading = false
+        answer(state, text, id, null)
+    }
     private fun attempt(block: () -> Unit) {
         try { block() } catch (e: Throwable) { failed("Something went wrong\n$e") }
     }

@@ -1,4 +1,5 @@
-# Builds the Aqiq POS Android app. Download it from the run page, under Artifacts.
+# Builds "Aqiq POS Test" (NearPay sandbox). The live app (real money) is not built here yet.
+# Download it from the run page, under Artifacts.
 name: Android app
 
 on:
@@ -35,18 +36,18 @@ jobs:
         env:
           NEARPAY_MAVEN_TOKEN: ${{ secrets.NEARPAY_MAVEN_TOKEN }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-        run: ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.keystore" gradle --no-daemon :app:assembleRelease
+        run: ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.keystore" gradle --no-daemon :app:assembleSandboxRelease
 
       - name: Check it is signed with the key NearPay has
         run: |
-          APK=android/app/build/outputs/apk/release/app-release.apk
+          APK=android/app/build/outputs/apk/sandbox/release/app-sandbox-release.apk
           SIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
           "$SIGNER" verify --print-certs "$APK" | tee certs.txt
           grep -qi "$CERT_SHA256" certs.txt || { echo "::error::Signed with the wrong key"; exit 1; }
-          cp "$APK" aqiq-pos.apk
+          cp "$APK" aqiq-pos-test.apk
 
       - uses: actions/upload-artifact@v4
-        with: { name: aqiq-pos, path: aqiq-pos.apk, retention-days: 14 }
+        with: { name: aqiq-pos-test, path: aqiq-pos-test.apk, retention-days: 14 }
 
       - name: Remove the signing key
         if: always()

@@ -1,76 +1,222 @@
 // Card payment inside the cashier's Pay window. Only the Android app loads this file.
-// Sandbox: it takes a test tap for the order's real total, but never saves an order.
+// The app sets AQIQ_CARD_LIVE first. When it is false (sandbox) everything runs, but no order is kept.
+// Needs 14_card_payments.sql.
 (() => {
   if (window.top !== window) return;
+  const LIVE = window.AQIQ_CARD_LIVE === true;
   document.addEventListener("DOMContentLoaded", () => {
     const modal = document.getElementById("m-pay");
     const methods = document.getElementById("mp-methods");
     if (!modal || !methods || typeof setPayMethod !== "function") return; // not the cashier page
 
+    const el = (id) => document.getElementById(id);
+    const sar = (n) => withCur(money(n), S.biz.currency);
+
+    // ---------- the box in the Pay window ----------
     const box = document.createElement("div");
     box.className = "hidden";
     box.style.cssText = "margin:12px 0;padding:14px;border:2px solid #c2410c;border-radius:12px;text-align:center";
     box.innerHTML = `
       <b>Tap to pay · الدفع بالبطاقة</b>
-      <div class="muted small">TEST: no real money, and the order is not saved</div>
+      ${LIVE ? "" : `<div class="muted small">TEST: no real money, and the order is not saved</div>`}
       <div id="np-login" class="hidden">
         <label>NearPay email <input id="np-email" type="email" autocomplete="off" /></label>
         <button type="button" class="btn" id="np-send">Send code</button>
         <label>Code from the email <input id="np-code" inputmode="numeric" autocomplete="off" /></label>
         <button type="button" class="btn" id="np-verify">Sign in</button>
       </div>
-      <p id="np-status" role="status" style="white-space:pre-line;margin:10px 0"></p>
+      <p id="np-status" role="status" style="white-space:pre-line;overflow-wrap:anywhere;margin:10px 0"></p>
       <button type="button" class="btn primary big" id="np-pay">Tap card</button>`;
     methods.after(box);
 
-    const el = (id) => document.getElementById(id);
-    let paying = false, timer;
+    // ---------- the window for a payment without an order ----------
+    const fix = document.createElement("div");
+    fix.className = "hidden";
+    fix.style.cssText = "position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px";
+    fix.innerHTML = `
+      <div class="modal-box" style="max-width:420px">
+        <h2 id="fx-title"></h2>
+        <p id="fx-text" style="white-space:pre-line;overflow-wrap:anywhere"></p>
+        <p class="error" id="fx-error"></p>
+        <div style="display:grid;gap:10px">
+          <button type="button" class="btn primary big" id="fx-save"></button>
+          <button type="button" class="btn" id="fx-drop"></button>
+        </div>
+      </div>`;
+    document.body.append(fix);
+
+    // ---------- the payment in progress, kept on the device until its order is saved ----------
+    const KEY = LIVE ? "aqiq_card" : "aqiq_card_test";
+    const SHOP = KEY + "_shop";
+    const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
+    const write = (p) => (p ? localStorage.setItem(KEY, JSON.stringify(p)) : localStorage.removeItem(KEY));
+
+    let busy = false, here = null, timer; // here: the ID of the payment for the order on the screen
     const send = (message) => AqiqAndroid.postMessage(JSON.stringify(message));
     const say = (text) => { el("np-status").textContent = text; };
-    const amount = () => Math.round(100 *
-      (payMethod === "mixed" ? Number(el("mp-card").value || 0) : calcTotals().total)); // halalas
-
-    function setPaying(on) {
-      paying = on;
-      clearTimeout(timer);
-      if (on) timer = setTimeout(() => {
-        setPaying(false);
-        say("No answer yet. Check the NearPay dashboard before you charge this card again.");
-      }, 120000);
+    function setBusy(on) {
+      busy = on;
+      if (!on) clearTimeout(timer);
       modal.querySelectorAll("button, input").forEach((b) => (b.disabled = on));
     }
-
     // the Pay window stays open while a card is being charged
     document.addEventListener("click", (e) => {
-      if (paying && modal.contains(e.target)) { e.stopImmediatePropagation(); e.preventDefault(); }
+      if (busy && modal.contains(e.target)) { e.stopImmediatePropagation(); e.preventDefault(); }
     }, true);
 
+    const confirmBtn = el("mp-confirm"), confirmText = confirmBtn.textContent;
     const choose = setPayMethod;
     setPayMethod = function (method) {
       choose(method);
       box.classList.toggle("hidden", method === "cash");
+      confirmBtn.textContent = method === "cash" ? confirmText : "Paid on another card machine";
       say("");
     };
 
-    el("np-send").onclick = () => send({ type: "card-code", email: el("np-email").value.trim() });
-    el("np-verify").onclick = () =>
-      send({ type: "card-login", email: el("np-email").value.trim(), code: el("np-code").value.trim() });
-    el("np-pay").onclick = () => {
-      const halalas = amount();
-      if (!(halalas > 0) || halalas > Math.round(100 * calcTotals().total)) return say("Check the card amount.");
-      setPaying(true);
-      say("Getting ready…");
-      send({ type: "card-pay", amount: halalas });
+    const call = async (p, save) => {
+      const { data, error } = await db.rpc("card_order", {
+        ...p.order, p_payment_id: p.id, p_save: save, p_amount: p.halalas / 100, p_terminal_id: p.tid || null,
+      });
+      if (error) throw error;
+      return data;
     };
 
-    // answers from the app: { state: "info" | "login" | "approved" | "failed", text }
+    // ---------- 1. check the order, then ask for the card ----------
+    el("np-pay").onclick = async () => {
+      if (busy) return;
+      const open = read();
+      if (open && open.branch !== S.branch.id) return say("A card payment is still open in the other shop. Switch to it and finish it first.");
+      if (open) return showFix();
+      if (S.biz.currency !== "SAR") return say("Card taps work in Saudi riyals only.");
+      const shop = localStorage.getItem(SHOP);
+      if (shop && shop !== S.branch.id) return say("This device's NearPay terminal belongs to another shop. The money would go to the wrong account.");
+      const shown = calcTotals().total;
+      const card = payMethod === "mixed" ? Number(el("mp-card").value || 0) : shown;
+      if (!(card > 0) || card > shown) return say("Check the card amount.");
+      const p = {
+        id: crypto.randomUUID(), state: "charging", at: Date.now(), branch: S.branch.id, halalas: Math.round(card * 100),
+        order: {
+          p_shift_id: S.shift.id,
+          p_lines: S.cart.map((l) => ({ product_id: l.product.id, qty: l.qty, addon_ids: l.addons.map((a) => a.id), note: l.note || null })),
+          p_order_type: S.orderType, p_payment_method: payMethod,
+          p_card_amount: payMethod === "mixed" ? card : null,
+          p_customer_phone: el("cust-phone").value.trim() || null,
+          p_customer_name: el("cust-name").value.trim() || null,
+        },
+      };
+      setBusy(true);
+      say("Checking the order…");
+      try {
+        const real = await call(p, false); // nothing is charged for an order that can't be saved
+        if (Math.round(real.total * 100) !== Math.round(shown * 100)) throw new Error("A price has changed. Reopen the app to refresh the menu.");
+      } catch (e) {
+        setBusy(false);
+        return say("The card was not charged.\n" + errText(e));
+      }
+      try { write(p); } catch { setBusy(false); return say("The card was not charged. This device's storage is full."); }
+      here = p.id;
+      wait(p.id);
+      say("Getting ready…");
+      send({ type: "card-pay", id: p.id, amount: p.halalas });
+    };
+
+    // no news from the app for 5 minutes. The clock starts again with every message
+    function wait(id) { clearTimeout(timer); timer = setTimeout(() => unknown(id), 300000); }
+
+    // ---------- 2. answers from the app ----------
+    // info, login, ready, failed (not charged), unknown (maybe charged), approved
     AqiqAndroid.onmessage = (event) => {
       let m;
       try { m = JSON.parse(event.data); } catch { return; }
+      const p = read(), mine = p && m.id === p.id;
+      if (m.state === "approved") { if (mine) { write({ ...p, state: "approved", tid: m.tid }); finish(); }
+        else alert(`A card payment was approved after it was closed here. Refund it in NearPay, or tell the manager.\nPayment ID: ${m.id}`);
+        return;
+      }
+      if (m.state === "unknown") { if (mine) unknown(p.id); return; }
       say(m.text || "");
-      if (m.state === "info") return;
-      setPaying(false);
+      if (m.state === "info") { if (mine && busy) wait(p.id); return; }
+      if (m.state === "ready") localStorage.setItem(SHOP, S.branch.id);
+      if (mine && p.state !== "approved") write(null); // the app says this card was not charged
+      setBusy(false);
       el("np-login").classList.toggle("hidden", m.state !== "login");
     };
+    function unknown(id) {
+      const p = read();
+      if (!p || p.id !== id || p.state === "approved") return;
+      write({ ...p, state: "unknown" });
+      send({ type: "card-cancel", id }); // so that a tap that has not started yet never starts
+      setBusy(false);
+      showFix();
+    }
+
+    // ---------- 3. save the order ----------
+    let saving = false;
+    async function finish() {
+      const p = read();
+      if (!p || saving) return;
+      saving = true;
+      clearTimeout(timer);
+      say("Paid. Saving the order…");
+      el("fx-save").disabled = el("fx-drop").disabled = true;
+      p.order.p_shift_id = S.shift?.id || p.order.p_shift_id; // the session may have changed since
+      let data, error;
+      for (let i = 0; i < 3 && !data; i++) {
+        if (i) await new Promise((r) => setTimeout(r, 1500 * i));
+        try { data = await call(p, LIVE); } catch (e) { error = e; }
+      }
+      saving = false;
+      el("fx-save").disabled = el("fx-drop").disabled = false;
+      setBusy(false);
+      if (!data) return showFix(errText(error));
+      write(null);
+      fix.classList.add("hidden");
+      if (!LIVE) data.order_no = "TEST";
+      if (here !== p.id) { // after a restart the items are no longer on the screen
+        toast(LIVE ? `Order #${data.order_no} is saved. Print its receipt from Orders.` : "Test finished. No order was saved.");
+        return;
+      }
+      here = null;
+      S.lastReceipt = buildReceipt(data, 0, 0);
+      closeModal("m-pay");
+      el("md-no").textContent = "#" + data.order_no;
+      el("md-change").textContent = `${LIVE ? "Paid by card" : "TEST, not saved. Card"}: ${sar(data.card_amount)}` +
+        (Number(data.cash_amount) > 0 ? ` · Take ${sar(data.cash_amount)} in cash` : "");
+      openModal("m-done");
+      clearOrder();
+      refreshLowStock(true);
+      if (el("mp-print").checked) printLast();
+    }
+
+    // ---------- a payment without an order: lost connection, app closed, no answer ----------
+    function showFix(error = "") {
+      const p = read();
+      if (!p || busy || saving || !S.shift || !S.branch || p.branch !== S.branch.id) return;
+      const paid = p.state === "approved";
+      el("fx-title").textContent = paid ? "Card paid, order not saved yet" : "Was this card charged?";
+      el("fx-text").textContent = `${LIVE ? "" : "TEST\n"}${sar(p.halalas / 100)} · ${new Date(p.at).toLocaleString("en-GB", { timeZone: "Asia/Riyadh", timeStyle: "short", dateStyle: "medium" })}\nPayment ID: ${p.id}\n\n` +
+        (paid ? "Don't charge the customer again. Press Save order." : "There was no clear answer. Look for this payment in the NearPay dashboard before you charge again.");
+      el("fx-error").textContent = error;
+      el("fx-save").textContent = paid ? "Save order" : "It was paid: save the order";
+      el("fx-drop").textContent = paid ? "I refunded it in NearPay" : "It was not paid";
+      el("fx-drop").classList.toggle("hidden", paid && !error);
+      fix.classList.remove("hidden");
+    }
+    el("fx-save").onclick = () => { const p = read(); if (p) { write({ ...p, state: "approved" }); finish(); } };
+    el("fx-drop").onclick = () => {
+      if (!confirm("Are you sure? This payment will have no order in Aqiq POS.")) return;
+      write(null);
+      here = null;
+      fix.classList.add("hidden");
+      say("");
+    };
+    const start = startPos;
+    startPos = async function (...a) { const r = await start(...a); showFix(); return r; };
+    addEventListener("online", () => { if (!busy && read()?.state === "approved" && S.shift) finish(); });
+
+    // ---------- NearPay sign-in, once per device ----------
+    el("np-send").onclick = () => send({ type: "card-code", email: el("np-email").value.trim() });
+    el("np-verify").onclick = () =>
+      send({ type: "card-login", email: el("np-email").value.trim(), code: el("np-code").value.trim() });
   });
 })();

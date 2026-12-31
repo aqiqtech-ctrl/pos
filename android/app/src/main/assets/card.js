@@ -69,6 +69,9 @@
     setPayMethod = function (method) {
       choose(method);
       box.classList.toggle("hidden", method === "cash");
+      // this shop's own NearPay terminal is on this device: every card is tapped here
+      const tapOnly = method !== "cash" && S.biz.currency === "SAR" && localStorage.getItem(SHOP) === S.branch.id;
+      confirmBtn.classList.toggle("hidden", tapOnly);
       confirmBtn.textContent = method === "cash" ? confirmText : "Paid on another card machine";
       say("");
     };

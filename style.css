@@ -344,3 +344,9 @@ a.btn { text-decoration: none; display: inline-block; }
 .products.v-list .sized .n, .products.v-list .sized .ar { min-width: 0; overflow-wrap: anywhere; }
 .products.v-list .sized .sizes { flex: none; }
 @media (max-width: 480px) { .products.v-list .size { min-width: 50px; } .products.v-list .sized .ar { display: none; } }
+
+/* ---------- refund ---------- */
+.policy { margin: 4px 0 14px; padding: 12px; border: 2px solid var(--warn); border-radius: 12px; background: var(--warn-soft); }
+.policy p { margin: 6px 0 10px; }
+.policy .check { font-weight: 700; }
+#rf-pin { text-align: center; font-size: 24px; letter-spacing: 8px; }

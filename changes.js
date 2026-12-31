@@ -6,7 +6,7 @@
     ["Wrong item", "صنف خاطئ"], ["Customer changed their mind", "العميل غيّر رأيه"], ["Quality problem", "مشكلة في الجودة"],
     ["Took too long", "تأخر الطلب"], ["Item not available", "الصنف غير متوفر"], ["Other", "سبب آخر"],
   ];
-  let orders = [], unpaid = {}, ed = null;       // ed = {order, back: {line_id: qty}}
+  let orders = [], unpaid = {}, pinReady = false, ed = null;       // ed = {order, back: {line_id: qty}}
   let reason = null, made = null, method = "cash";
   const time = (d) => new Date(d).toLocaleTimeString([], { timeZone: RZ, hour: "2-digit", minute: "2-digit" });
   const needs09 = (e) => (/could not find the function|schema cache/i.test(errText(e)) ? "Run 09_order_changes.sql in Supabase first." : errText(e));
@@ -34,6 +34,7 @@
 
   // ---------- list of orders ----------
   async function fetchOrders() {
+    await sendRefundLog();
     const { data, error } = await db.rpc("session_orders", { p_shift_id: S.shift.id });
     if (error) throw new Error(needs09(error));
     orders = data;
@@ -45,6 +46,14 @@
       if (o) (o.declines ||= []).push(d);
       else if (!d.order_id) (unpaid[d.sale_id] ||= []).push(d);
     });
+    // full refunds (16_refunds.sql). Before that file is run nothing changes here
+    const { data: rf } = await db.rpc("session_refunds", { p_shift_id: S.shift.id });
+    pinReady = !!rf?.pin_ready;
+    orders.forEach((o) => {
+      o.canRefund = !!rf;
+      o.tapped = !!rf?.tapped.includes(o.id);
+      o.refund = rf?.refunds.find((x) => x.order_id === o.id);
+    });
   }
   btn.onclick = async () => {
     if (ed) return toast("Save or cancel the change you started first.", "warn");
@@ -55,7 +64,9 @@
     finally { btn.disabled = false; }
   };
   $("or-search").oninput = drawList;
-  const statusHtml = (o) => (o.status === "void" ? `<span class="st bad">Cancelled · ملغي</span>`
+  const refundOpen = (o) => o.refund && o.refund.status !== "done";
+  const statusHtml = (o) => (refundOpen(o) ? `<span class="st warn">Refund not finished · استرجاع غير مكتمل</span>`
+    : o.refund ? `<span class="st bad">Refunded · مسترجع</span>` : o.status === "void" ? `<span class="st bad">Cancelled · ملغي</span>`
     : o.changed_at ? `<span class="st warn">Changed · معدّل</span>` : `<span class="st ok">Completed · مكتمل</span>`);
   const changeText = (c) => [
     c.returned.length ? "Removed " + c.returned.map((x) => `${Number(x.qty)} × ${x.name}`).join(", ") + (c.reason ? ` (${c.reason})` : "") : "",
@@ -87,6 +98,7 @@
         ${(o.declines || []).map((d) => `<span class="note">❌ ${declineText(d)}</span>`).join("")}
         ${o.declines ? `<span class="note"><b>✅ ${paidText(o)}</b></span>` : ""}
         ${(o.changes || []).map((c) => `<span class="note">${esc(changeText(c))}</span>`).join("")}
+        ${o.refund ? `<span class="note"><b>↩️ ${esc(refundText(o))}</b></span>` : ""}
       </button>`]);
     if (!s) Object.values(unpaid).forEach((l) => rows.push([l[l.length - 1].created_at, unpaidHtml(l)]));
     $("or-list").innerHTML = rows.sort((a, b) => new Date(b[0]) - new Date(a[0])).map((r) => r[1]).join("") || `<p class="muted">${orders.length ? "No order with that number." : "No orders in this session yet."}</p>`;
@@ -95,6 +107,7 @@
 
   // ---------- one order: what is in it, what changed, receipt ----------
   function detail(o) {
+    if (refundOpen(o)) return settle(o);
     const live = o.status !== "void";
     $("ch-box").innerHTML = `<h2>Order #${o.order_no}</h2>
       <p>${statusHtml(o)} <span class="muted small">${time(o.created_at)}</span></p>
@@ -102,12 +115,15 @@
       <div class="summary-row" style="border-top:1px dashed var(--line)"><span>Total</span><b>${withCur(money(o.total), esc(S.biz.currency))}</b></div>
       ${(o.declines || []).length ? `<div class="ask">Payment · الدفع</div>${o.declines.map((d) => `<p class="small" style="margin:0 0 4px">❌ ${declineText(d)}</p>`).join("")}<p class="small" style="margin:0 0 8px">✅ ${paidText(o)}</p>` : ""}
       ${(o.changes || []).length ? `<div class="ask">What changed · التعديلات</div>${o.changes.map((c) => `<p class="small" style="margin:0 0 8px"><b>${time(c.created_at)}</b> ${esc(changeText(c))}<br><span class="muted">Total ${money(c.old_total)} → ${money(c.new_total)}</span></p>`).join("")}` : ""}
+      ${o.refund ? `<div class="ask">Refund · الاسترجاع</div><p class="small">↩️ ${esc(refundText(o))}</p>` : ""}
       ${live ? `<button class="btn block" id="od-print">Print receipt · طباعة الفاتورة</button>
-        <button class="btn primary block" id="od-edit" style="margin-top:8px">Add or remove items · إضافة أو حذف</button>` : ""}
+        <button class="btn primary block" id="od-edit" style="margin-top:8px">Add or remove items · إضافة أو حذف</button>
+        ${o.canRefund ? `<button class="btn block rm-old" id="od-refund" style="margin-top:8px">Full refund · استرجاع كامل</button>` : ""}` : ""}
       <div class="modal-actions"><button class="btn ghost" data-close>Close</button></div>`;
     if (live) {
       $("od-print").onclick = () => printOrder(o);
       $("od-edit").onclick = () => { closeModal("m-change"); start(o); };
+      if (o.canRefund) $("od-refund").onclick = () => refundForm(o);
     }
     openModal("m-change");
   }
@@ -116,6 +132,144 @@
     branch: S.branch, cashier: S.member.full_name || S.user.email, order: o,
     lines: o.lines.map((l) => ({ ...l, qty: Number(l.qty), unit: Number(l.unit) })),
   }), receiptSettings(S.biz).paper);
+
+  // ---------- full refund: a reason, the policy, and a manager's PIN ----------
+  const REFUND_REASONS = [
+    ["Wrong order", "طلب خاطئ"], ["Quality problem", "مشكلة في الجودة"], ["Took too long", "تأخر الطلب"],
+    ["Item not available", "الصنف غير متوفر"], ["Charged by mistake", "تم الدفع بالخطأ"], ["Other", "سبب آخر"],
+  ];
+  const digits = (s) => s.replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\D/g, "");
+  const PIN = `<label>Manager PIN · الرقم السري للمدير
+    <input id="rf-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" /></label>`;
+  const refundText = (o) => {
+    const r = o.refund, parts = [Number(r.card_amount) ? `${money(r.card_amount)} to the card` : "", Number(r.cash_amount) ? `${money(r.cash_amount)} in cash` : ""];
+    return `${time(r.finished_at || r.created_at)} ${refundOpen(o) ? "Refund started" : "Refunded"} ${parts.filter(Boolean).join(" + ")} (${r.reason})`;
+  };
+
+  // NearPay's answers wait on the device until the database has them
+  const RLOG = "aqiq_refunds";
+  const rlog = () => { try { return JSON.parse(localStorage.getItem(RLOG)) || []; } catch { return []; } };
+  async function sendRefundLog() {
+    for (const [id, result] of rlog()) {
+      const { error } = await db.rpc("finish_refund", { p_refund_id: id, p_result: result }).then((x) => x, (e) => ({ error: e }));
+      if (error && !error.code) return false; // no connection: again later
+      localStorage.setItem(RLOG, JSON.stringify(rlog().filter((x) => x[0] !== id)));
+    }
+    return true;
+  }
+  addEventListener("online", () => { if (S.shift) sendRefundLog(); });
+
+  // nothing on the page can be touched while the bank is giving the money back
+  let waiting = false;
+  document.addEventListener("click", (e) => { if (waiting) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+
+  function refundForm(o) {
+    if (!pinReady) return toast("A manager must set a refund PIN first: Management, Orders, My refund PIN.", "warn");
+    if (o.tapped && !window.AqiqRefund) return toast("This order was paid by a card tap. Refund it on that device, with the latest Aqiq POS app.", "warn");
+    const card = Number(o.card_amount), cash = Number(o.cash_amount), id = crypto.randomUUID();
+    let why = null, wasMade = null;
+    $("ch-box").innerHTML = `<h2>Refund order #${o.order_no}</h2>
+      <div class="pay-total">${withCur(money(o.total), esc(S.biz.currency))}</div>
+      <p>The whole order is refunded, the same way it was paid · استرجاع كامل بنفس طريقة الدفع</p>
+      ${card ? `<div class="summary-row"><span>${o.tapped ? "To the same card, by tapping it" : "On the card machine, to the same card. Do this first"}</span><b>${money(card)}</b></div>` : ""}
+      ${cash ? `<div class="summary-row"><span>In cash · نقدًا</span><b>${money(cash)}</b></div>` : ""}
+      <div class="ask">Reason · السبب</div>
+      <div class="reasons" id="rf-reasons">${REFUND_REASONS.map(([en, ar], i) => `<button type="button" data-i="${i}">${en}<br><span class="ar">${ar}</span></button>`).join("")}</div>
+      <input id="rf-other" class="hidden" maxlength="200" placeholder="Write the reason" style="margin-bottom:12px" />
+      <div class="ask">Was it already made? · هل تم تحضيره؟</div>
+      <div class="seg two" id="rf-made"><button type="button" data-m="0">No, back to stock</button><button type="button" data-m="1">Yes, count as waste</button></div>
+      <div class="policy"><b>⚠️ Refunds must follow management's policy. If this one doesn't, you may be held responsible.</b>
+        <p dir="rtl">يجب أن يتوافق الاسترجاع مع سياسة الإدارة، وقد تتحمل المسؤولية عند مخالفتها.</p>
+        <label class="check"><input type="checkbox" id="rf-ack" /> I acknowledge · أقر بذلك</label></div>
+      ${PIN}
+      <p class="error" id="rf-error" role="alert"></p>
+      <div class="modal-actions"><button class="btn ghost" data-close>Back</button><button class="btn primary big" id="rf-go">Refund ${money(o.total)}</button></div>`;
+    const on = (box, b) => $(box).querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+    $("rf-reasons").querySelectorAll("button").forEach((b) => (b.onclick = () => {
+      why = REFUND_REASONS[b.dataset.i][0]; on("rf-reasons", b);
+      $("rf-other").classList.toggle("hidden", why !== "Other");
+      if (why === "Other") $("rf-other").focus();
+    }));
+    $("rf-made").querySelectorAll("button").forEach((b) => (b.onclick = () => { wasMade = b.dataset.m === "1"; on("rf-made", b); }));
+    $("rf-go").onclick = async () => {
+      const err = (t) => { $("rf-error").textContent = t; $("rf-error").scrollIntoView({ block: "nearest" }); };
+      const reason = why === "Other" ? $("rf-other").value.trim() : why, pin = digits($("rf-pin").value);
+      if (!reason) return err(why ? "Write the reason." : "Choose the reason.");
+      if (wasMade === null) return err("Say whether it was already made.");
+      if (!$("rf-ack").checked) return err("Tick “I acknowledge” first · ضع علامة على الإقرار أولًا");
+      if (pin.length !== 6) return err("The manager must type their 6-digit PIN.");
+      err("");
+      $("rf-go").disabled = true;
+      try {
+        const { data, error } = await db.rpc("start_refund", { p_refund_id: id, p_shift_id: S.shift.id, p_order_id: o.id,
+          p_reason: reason, p_was_made: wasMade, p_acknowledged: true, p_pin: pin });
+        if (error) throw error;
+        if (data.error) { $("rf-pin").value = ""; throw new Error(data.error); }
+        if (data.status === "done") return refunded(o);
+        await tapRefund(o, data);
+      } catch (e) { if ($("rf-go")) { err(errText(e)); $("rf-go").disabled = false; } else toast(errText(e), "err"); }
+    };
+    openModal("m-change");
+  }
+
+  async function tapRefund(o, r) {
+    const show = (text) => { const p = $("rf-wait"); if (p && text) p.textContent = text; };
+    $("ch-box").innerHTML = `<h2>Refund order #${o.order_no}</h2>
+      <div class="pay-total">${withCur(money(r.card_amount), esc(S.biz.currency))}</div>
+      <p style="text-align:center"><b>Tap the same card or phone that paid · استخدم نفس البطاقة</b></p>
+      <p id="rf-wait" role="status" style="text-align:center;white-space:pre-line"></p>`;
+    openModal("m-change");
+    waiting = true;
+    let res;
+    try { res = await window.AqiqRefund({ id: r.id, paymentId: r.payment_id, halalas: Math.round(r.card_amount * 100) }, show); }
+    catch { res = { state: "unknown" }; }
+    finally { waiting = false; }
+    try { localStorage.setItem(RLOG, JSON.stringify([...rlog(), [r.id, res.state]])); } catch {}
+    const saved = await sendRefundLog();
+    if (res.state === "approved") return refunded(o, !saved);
+    message(res.state === "failed" ? "Not refunded · لم يتم الاسترجاع" : "Refund not clear yet",
+      res.state === "failed" ? `${res.text || "The refund was cancelled."}\nNo money was given back, and the order has not changed.`
+        : "NearPay gave no clear answer. Don't refund again. A manager must look for it in NearPay, then open this order in Orders.");
+  }
+  function message(title, text) {
+    $("ch-box").innerHTML = `<h2>${title}</h2><p style="white-space:pre-line">${esc(text)}</p>
+      <div class="modal-actions"><button class="btn primary" data-close>OK</button></div>`;
+    closeModal("m-orders");
+    openModal("m-change");
+  }
+  function refunded(o, unsaved) {
+    const card = Number(o.card_amount), cash = Number(o.cash_amount);
+    refreshLowStock(true);
+    message(`Order #${o.order_no} refunded · تم الاسترجاع`, [
+      card ? `${money(card)} refunded to the card.` : "", cash ? `Give back ${money(cash)} in cash.` : "",
+      unsaved ? "No internet: the order updates by itself when the connection is back. Don't refund it again." : ""].filter(Boolean).join("\n"));
+  }
+
+  // NearPay gave no clear answer, or the app closed in the middle: a manager looks and decides
+  function settle(o) {
+    const r = o.refund;
+    $("ch-box").innerHTML = `<h2>Order #${o.order_no}: was it refunded?</h2>
+      <p>Look for this refund in the NearPay dashboard: <b>${money(r.card_amount)}</b> at ${time(r.created_at)}.</p>
+      <p class="muted small" style="overflow-wrap:anywhere">Payment ID: ${esc(r.payment_id || "")}</p>
+      ${PIN}
+      <p class="error" id="rf-error" role="alert"></p>
+      <button class="btn primary block" data-r="approved">Yes, NearPay shows the refund</button>
+      <button class="btn block" data-r="failed" style="margin-top:8px">No, it was not refunded</button>
+      <div class="modal-actions"><button class="btn ghost" data-close>Back</button></div>`;
+    $("ch-box").querySelectorAll("[data-r]").forEach((b) => (b.onclick = async () => {
+      const pin = digits($("rf-pin").value);
+      if (pin.length !== 6) return ($("rf-error").textContent = "The manager must type their 6-digit PIN.");
+      b.disabled = true;
+      try {
+        const { data, error } = await db.rpc("finish_refund", { p_refund_id: r.id, p_result: b.dataset.r, p_pin: pin });
+        if (error) throw error;
+        if (data.error) throw new Error(data.error);
+        if (data.status === "done") refunded(o);
+        else message("Not refunded", "The order has not changed. You can start the refund again.");
+      } catch (e) { $("rf-error").textContent = errText(e); $("rf-pin").value = ""; b.disabled = false; }
+    }));
+    openModal("m-change");
+  }
 
   // ---------- change mode: the order panel shows the old items, the menu adds new ones ----------
   function start(order) {
@@ -199,6 +353,7 @@
   function ask() {
     reason = null; made = null;
     const o = ed.order, p = preview();
+    if (p.delta < 0 && pinReady) return toast("Money back needs a full refund with a manager PIN. Refund the order, then make a new one.", "warn");
     const choose = p.delta > 0 || (p.delta < 0 && o.cash_amount > 0 && o.card_amount > 0);
     method = p.delta < 0 && !(o.cash_amount > 0) ? "card" : "cash";
     const back = returns().length > 0;

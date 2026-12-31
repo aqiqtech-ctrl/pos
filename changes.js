@@ -6,7 +6,7 @@
     ["Wrong item", "صنف خاطئ"], ["Customer changed their mind", "العميل غيّر رأيه"], ["Quality problem", "مشكلة في الجودة"],
     ["Took too long", "تأخر الطلب"], ["Item not available", "الصنف غير متوفر"], ["Other", "سبب آخر"],
   ];
-  let orders = [], ed = null;       // ed = {order, back: {line_id: qty}}
+  let orders = [], unpaid = {}, ed = null;       // ed = {order, back: {line_id: qty}}
   let reason = null, made = null, method = "cash";
   const time = (d) => new Date(d).toLocaleTimeString([], { timeZone: RZ, hour: "2-digit", minute: "2-digit" });
   const needs09 = (e) => (/could not find the function|schema cache/i.test(errText(e)) ? "Run 09_order_changes.sql in Supabase first." : errText(e));
@@ -37,6 +37,14 @@
     const { data, error } = await db.rpc("session_orders", { p_shift_id: S.shift.id });
     if (error) throw new Error(needs09(error));
     orders = data;
+    // declined cards (15_card_declines.sql): shown in the order that was paid after them, or on their own
+    const { data: declines } = await db.rpc("session_declines", { p_shift_id: S.shift.id });
+    unpaid = {};
+    (declines || []).forEach((d) => {
+      const o = orders.find((x) => x.id === d.order_id);
+      if (o) (o.declines ||= []).push(d);
+      else if (!d.order_id) (unpaid[d.sale_id] ||= []).push(d);
+    });
   }
   btn.onclick = async () => {
     if (ed) return toast("Save or cancel the change you started first.", "warn");
@@ -54,15 +62,30 @@
     c.added.length ? "Added " + c.added.map((x) => `${Number(x.qty)} × ${x.name}`).join(", ") : "",
   ].filter(Boolean).join("; ");
 
+  const declineText = (d) => `${time(d.created_at)} Card declined, ${money(d.amount)} not charged · بطاقة مرفوضة`;
+  // a sale whose card was declined and that nobody paid: not an order, so it has no number
+  const unpaidHtml = (list) => {
+    const last = list[list.length - 1];
+    return `<div class="line order-row" style="cursor:default">
+        <span class="n">Not paid · ${time(last.created_at)}</span><span class="lt">${money(last.amount)}</span>
+        <span class="addons"><span class="st bad">Declined · مرفوضة</span></span>
+        <span class="addons">${last.items.map((l) => `${Number(l.qty)} × ${esc(l.name)}`).join(", ")}</span>
+        ${list.map((d) => `<span class="note">${declineText(d)}</span>`).join("")}
+      </div>`;
+  };
+
   function drawList() {
     const s = $("or-search").value.replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\D/g, "");
     const list = orders.filter((o) => String(o.order_no).includes(s)).slice(0, 40);
-    $("or-list").innerHTML = list.map((o) => `<button class="line order-row" data-o="${o.id}">
+    const rows = list.map((o) => [o.created_at, `<button class="line order-row" data-o="${o.id}">
         <span class="n">#${o.order_no} · ${time(o.created_at)}</span><span class="lt">${money(o.total)}</span>
         <span class="addons">${statusHtml(o)}</span>
         <span class="addons">${o.lines.map((l) => `${Number(l.qty)} × ${esc(l.name)}`).join(", ") || "All items removed"}</span>
+        ${(o.declines || []).map((d) => `<span class="note">${declineText(d)}</span>`).join("")}
         ${(o.changes || []).map((c) => `<span class="note">${esc(changeText(c))}</span>`).join("")}
-      </button>`).join("") || `<p class="muted">${orders.length ? "No order with that number." : "No orders in this session yet."}</p>`;
+      </button>`]);
+    if (!s) Object.values(unpaid).forEach((l) => rows.push([l[l.length - 1].created_at, unpaidHtml(l)]));
+    $("or-list").innerHTML = rows.sort((a, b) => new Date(b[0]) - new Date(a[0])).map((r) => r[1]).join("") || `<p class="muted">${orders.length ? "No order with that number." : "No orders in this session yet."}</p>`;
     $("or-list").querySelectorAll("[data-o]").forEach((b) => (b.onclick = () => detail(orders.find((o) => o.id === b.dataset.o))));
   }
 
@@ -73,6 +96,7 @@
       <p>${statusHtml(o)} <span class="muted small">${time(o.created_at)}</span></p>
       ${o.lines.map((l) => `<div class="summary-row"><span>${Number(l.qty)} × ${esc(l.name)}${l.addons.length ? `<br><span class="muted small">+ ${l.addons.map(esc).join(", ")}</span>` : ""}</span><b>${money(l.unit * l.qty)}</b></div>`).join("")}
       <div class="summary-row" style="border-top:1px dashed var(--line)"><span>Total</span><b>${withCur(money(o.total), esc(S.biz.currency))}</b></div>
+      ${(o.declines || []).length ? `<div class="ask">Payment · الدفع</div>${o.declines.map((d) => `<p class="small" style="margin:0 0 4px">❌ ${declineText(d)}</p>`).join("")}<p class="small" style="margin:0 0 8px">✅ ${time(o.created_at)} Paid ${money(o.total)} · تم الدفع</p>` : ""}
       ${(o.changes || []).length ? `<div class="ask">What changed · التعديلات</div>${o.changes.map((c) => `<p class="small" style="margin:0 0 8px"><b>${time(c.created_at)}</b> ${esc(changeText(c))}<br><span class="muted">Total ${money(c.old_total)} → ${money(c.new_total)}</span></p>`).join("")}` : ""}
       ${live ? `<button class="btn block" id="od-print">Print receipt · طباعة الفاتورة</button>
         <button class="btn primary block" id="od-edit" style="margin-top:8px">Add or remove items · إضافة أو حذف</button>` : ""}

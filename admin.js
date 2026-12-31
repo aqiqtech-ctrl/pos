@@ -408,7 +408,7 @@ VIEWS.dashboard = async () => {
 // =====================================================================
 VIEWS.orders = async () => {
   $("main").innerHTML = `
-    <div class="page-head"><h1>Orders</h1><button class="btn" id="o-export">Export Excel (CSV)</button></div>
+    <div class="page-head"><h1>Orders</h1>${["owner", "manager"].includes(A.member?.role) ? `<button class="btn" id="o-pin">My refund PIN</button>` : ""}<button class="btn" id="o-export">Export Excel (CSV)</button></div>
     <div class="filters">${branchSelect("o-branch")}${rangeControls("o")}
       <select id="o-status"><option value="">All statuses</option><option value="paid">Completed</option><option value="changed">Changed</option><option value="void">Cancelled</option></select>
       <select id="o-type"><option value="">All types</option>${Object.entries(ORDER_TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
@@ -439,7 +439,12 @@ VIEWS.orders = async () => {
     const declines = (await dq).data || [], tries = {};
     declines.forEach((d) => { if (d.order_id) tries[d.order_id] = (tries[d.order_id] || 0) + 1; });
     const unpaid = declines.filter((d) => !d.order_id);
-    rows.forEach((r) => (r.why = [tries[r.id] ? `Card declined${tries[r.id] > 1 ? ` ${tries[r.id]} times` : ""}, then paid` : "", ...(why[r.id] || [])].filter(Boolean).join(" / ")));
+    // full refunds. Before 16_refunds.sql is run there are none
+    const refunds = {};
+    ((await db.from("refunds").select("*").eq("business_id", A.biz.id).neq("status", "failed")
+      .gte("created_at", dayStartIso(from)).limit(1000)).data || []).forEach((x) => (refunds[x.order_id] = x));
+    rows.forEach((r) => (r.refund = refunds[r.id]));
+    rows.forEach((r) => (r.why = [r.refund ? `Refund: ${r.refund.reason}` : "", tries[r.id] ? `Card declined${tries[r.id] > 1 ? ` ${tries[r.id]} times` : ""}, then paid` : "", ...(why[r.id] || [])].filter(Boolean).join(" / ")));
     const total = rows.filter((r) => r.status === "paid").reduce((s, r) => s + Number(r.total), 0);
     $("o-body").innerHTML = `<p class="muted small">${rows.length} orders · paid total ${withCur(money(total), A.biz.currency)}</p>` + table([
       { label: "#", get: (r) => r.order_no },
@@ -461,6 +466,22 @@ VIEWS.orders = async () => {
     bindRows($("o-body"), rows, orderDetail);
   });
   ["o-branch", "o-range", "o-from", "o-to", "o-status", "o-type"].forEach((id) => ($(id).onchange = load));
+  if ($("o-pin")) $("o-pin").onclick = () => openModal({
+    title: "My refund PIN",
+    html: `<p>Type this PIN on the cashier's device to approve a refund. Don't share it: every refund it approves is recorded under your name.</p>
+      <p class="muted small">Once a manager sets a PIN, this shop gives money back only by full refund with a PIN. A new PIN replaces your old one.</p>
+      <div class="fgrid"><label>New PIN, 6 digits<input id="pin-1" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" required /></label>
+      <label>Again<input id="pin-2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" required /></label></div>`,
+    saveLabel: "Save PIN",
+    onSave: async () => {
+      const [a, b] = ["pin-1", "pin-2"].map((id) => $(id).value.replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+      if (!/^\d{6}$/.test(a)) throw new Error("The PIN must be 6 digits");
+      if (a !== b) throw new Error("The two PINs are not the same");
+      const { error } = await db.rpc("set_manager_pin", { p_business_id: A.biz.id, p_pin: a });
+      if (error) throw /could not find the function|schema cache/i.test(errText(error)) ? new Error("Run 16_refunds.sql in Supabase first.") : error;
+      toast("Refund PIN saved");
+    },
+  });
   $("o-export").onclick = () => csvDownload(`orders-${today()}.csv`, [
     ["Order no", "Date", "Branch", "Type", "Customer", "Phone", "Payment", "Status", "What changed", "Subtotal", "VAT", "Total", "Cash", "Card"],
     ...rows.map((r) => [r.order_no, new Date(r.created_at).toLocaleString([], { timeZone: RZ }), branchName(r.branch_id), ORDER_TYPES[r.order_type] || r.order_type,
@@ -470,7 +491,7 @@ VIEWS.orders = async () => {
 };
 
 // Completed, Changed or Cancelled. "open" is an online order that isn't paid yet.
-const orderStatus = (o) => (o.status === "void" ? ["Cancelled", "bad"] : o.status === "open" ? ["Not paid yet", ""]
+const orderStatus = (o) => (o.refund && o.refund.status !== "done" ? ["Refund not finished", "warn"] : o.refund ? ["Refunded", "bad"] : o.status === "void" ? ["Cancelled", "bad"] : o.status === "open" ? ["Not paid yet", ""]
   : o.changed_at ? ["Changed", "warn"] : ["Completed", "ok"]);
 const orderPill = (o) => pill(...orderStatus(o));
 const changeText = (c) => [
@@ -482,7 +503,8 @@ async function orderDetail(o) {
   const lines = await q(db.from("order_lines").select("*, order_line_addons(name, price)").eq("order_id", o.id));
   const changes = o.changed_at ? await q(db.from("order_changes").select("*").eq("order_id", o.id).order("created_at")) : [];
   const declines = (await db.from("card_declines").select("amount, created_at").eq("order_id", o.id).order("created_at")).data || [];
-  const staff = changes.length ? await q(db.from("business_members").select("user_id, full_name, email").eq("business_id", A.biz.id)) : [];
+  const refund = o.refund;
+  const staff = changes.length || refund ? await q(db.from("business_members").select("user_id, full_name, email").eq("business_id", A.biz.id)) : [];
   const who = (id) => { const m = staff.find((x) => x.user_id === id); return m?.full_name || m?.email || "Former staff"; };
   const signed = (n) => (n > 0 ? "+" : "−") + money(Math.abs(n));
   const changesHtml = changes.map((c) => `<div class="panel" style="margin-top:8px">
@@ -503,12 +525,19 @@ async function orderDetail(o) {
     </table>
     <p>${orderPill(o)} ${o.status === "void" && o.voided_at ? new Date(o.voided_at).toLocaleString([], { timeZone: RZ }) : ""}</p>
     ${o.status === "paid" && lines.length ? `<button type="button" class="btn" id="o-print">Print receipt · طباعة الفاتورة</button>` : ""}
+    ${refund ? `<div class="sub-h">${refund.status === "done" ? "Full refund" : "Refund not finished"}</div><div class="panel">
+      <div>${new Date(refund.created_at).toLocaleString([], { timeZone: RZ })} · cash ${money(refund.cash_amount)} · card ${money(refund.card_amount)}</div>
+      <div>Reason: <b>${esc(refund.reason)}</b> · ${refund.was_made ? "already made, counted as waste" : "not made, back to stock"}</div>
+      <div>Cashier: <b>${esc(who(refund.requested_by))}</b>, acknowledged the refund policy</div>
+      <div>Approved with the PIN of <b>${esc(who(refund.approved_by))}</b></div>
+      ${refund.checked_by ? `<div>Checked in NearPay by <b>${esc(who(refund.checked_by))}</b></div>` : ""}
+      ${refund.status !== "done" ? `<p class="small">Look for it in the NearPay dashboard, payment ID <span style="overflow-wrap:anywhere">${esc(refund.payment_id || "")}</span>. Then settle it on the cashier's device: Orders, this order.</p>` : ""}</div>` : ""}
     ${declines.length ? `<div class="sub-h">Declined cards before it was paid</div>${declines.map((d) =>
       `<div>${new Date(d.created_at).toLocaleString([], { timeZone: RZ })} · ${money(d.amount)} not charged</div>`).join("")}` : ""}
     ${changes.length ? `<div class="sub-h">Changes to this order</div>${changesHtml}` : ""}`;
   openModal({
     title: `Order #${o.order_no}`, html,
-    saveLabel: "Cancel order", hideSave: o.status !== "paid",
+    saveLabel: "Cancel order", hideSave: o.status !== "paid" || !!refund,
     onSave: async () => {
       if (!confirm(`Cancel order #${o.order_no}? Stock will be returned.`)) throw new Error("Nothing was changed");
       await q(db.rpc("void_order", { p_order_id: o.id }));

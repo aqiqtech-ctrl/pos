@@ -66,7 +66,7 @@ class CardPayments(
             info("Signing in…")
             sdk!!.verify(LoginData(email = email, code = code), object : VerifyEmailListener {
                 override fun onVerifyEmailSuccess(user: User) = ui {
-                    saved.edit().putString(USER, user.userUUID()).apply()
+                    saved.edit().putString(USER, user.userUUID).apply()
                     connect(user) { answer("ready", "Ready. Press Tap card.") }
                 }
                 override fun onVerifyEmailFailure(verifyEmailFailure: VerifyEmailFailure) = login("Sign-in failed\n$verifyEmailFailure")

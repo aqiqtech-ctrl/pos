@@ -487,7 +487,7 @@ async function orderDetail(o) {
       ${c.reason ? `<div>Reason: <b>${esc(c.reason)}</b> · ${c.was_made ? "already made, counted as waste" : "not made, back to stock"}</div>` : ""}
       <div>Total ${money(c.old_total)} → <b>${money(c.new_total)}</b>${Number(c.cash_change) ? ` · cash ${signed(Number(c.cash_change))}` : ""}${Number(c.card_change) ? ` · card ${signed(Number(c.card_change))}` : ""}</div></div>`).join("");
   const html = `
-    <p class="muted">${esc(branchName(o.branch_id))} · ${esc(ORDER_TYPES[o.order_type] || o.order_type)} · ${new Date(o.created_at).toLocaleString(Lang.locale(), { timeZone: RZ })}</p>
+    <p class="muted">${esc(branchName(o.branch_id))} · ${esc(T(ORDER_TYPES[o.order_type] || o.order_type))} · ${new Date(o.created_at).toLocaleString(Lang.locale(), { timeZone: RZ })}</p>
     <table class="detail-lines">${lines.map((l) => `<tr><td>${qty(l.qty)} × ${esc(l.name)}
       ${l.order_line_addons.length ? `<div class="muted small">+ ${l.order_line_addons.map((a) => esc(a.name)).join(", ")}</div>` : ""}
       ${l.note ? `<div class="muted small">“${esc(l.note)}”</div>` : ""}</td><td class="r">${money(l.line_total)}</td></tr>`).join("")}

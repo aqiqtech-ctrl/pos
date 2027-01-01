@@ -1,5 +1,5 @@
 // Aqiq POS: i18n.js, the languages of the cashier and management screens.
-// The screens are written in English. In French, Spanish or Arabic this file replaces each text as it appears;
+// The screens are written in English. In French, Spanish, Arabic or Urdu this file replaces each text as it appears;
 // in English it does nothing. To correct a translation, change it in the lists below.
 // Product, staff and shop names are never translated. Load it in <head>, before ui.js.
 
@@ -911,15 +911,435 @@ const PATTERNS = [
   [/^duplicate key value .+$/, "Cette valeur existe déjà", "Ese valor ya existe", "هذه القيمة موجودة من قبل"],
 ];
 
+// ---------- Urdu, for the people at the counter ----------
+// English | Urdu. The cashier screens are complete; a management text that is not here stays in English.
+const WORDS_UR = `
+Sign in | سائن ان
+Sign in as | بطور سائن ان کریں
+Cashier | کیشیئر
+Management | مینجمنٹ
+Accountant | اکاؤنٹنٹ
+Owner | مالک
+Manager | مینیجر
+Supervisor | سپروائزر
+Store ID | اسٹور نمبر
+6 digits | 6 ہندسے
+Email | ای میل
+Password | پاس ورڈ
+Create account | اکاؤنٹ بنائیں
+First time here? Create an account | پہلی بار آئے ہیں؟ اکاؤنٹ بنائیں
+Already have an account? Sign in | پہلے سے اکاؤنٹ ہے؟ سائن ان کریں
+🌙 Dark | 🌙 ڈارک
+☀️ Light | ☀️ لائٹ
+Switch to light mode | لائٹ موڈ پر جائیں
+Switch to dark mode | ڈارک موڈ پر جائیں
+⬇ Install app | ⬇ ایپ انسٹال کریں
+Soon | جلد
+Language | زبان
+No shop is linked to this account | اس اکاؤنٹ سے کوئی دکان منسلک نہیں
+You are signed in as | آپ اس ای میل سے سائن ان ہیں
+I work in a shop | میں دکان میں کام کرتا ہوں
+Ask your manager to add exactly this email in Management → Staff, then press Check again. | اپنے مینیجر سے کہیں کہ بالکل یہی ای میل مینجمنٹ ← اسٹاف میں شامل کریں، پھر دوبارہ چیک کریں دبائیں۔
+Check again | دوبارہ چیک کریں
+I own a business and want to set it up | میرا اپنا کاروبار ہے اور میں اسے سیٹ کرنا چاہتا ہوں
+Sign out and use another email | سائن آؤٹ کریں اور دوسری ای میل استعمال کریں
+Account deactivated | اکاؤنٹ بند ہے
+Your account has been deactivated. Ask the owner or manager to reactivate it. | آپ کا اکاؤنٹ بند کر دیا گیا ہے۔ مالک یا مینیجر سے اسے دوبارہ چالو کرنے کو کہیں۔
+Sign out | سائن آؤٹ
+Start session | شفٹ شروع کریں
+Shop | دکان
+Switch store | اسٹور تبدیل کریں
+⇄ Switch store | ⇄ اسٹور تبدیل کریں
+Choose a store | اسٹور منتخب کریں
+Current | موجودہ
+★ Default | ★ ڈیفالٹ
+☆ Set as default | ☆ ڈیفالٹ بنائیں
+The default store opens by itself each time you sign in. | سائن ان کرنے پر ڈیفالٹ اسٹور خود کھل جاتا ہے۔
+The default store was not saved. Check the connection and try again. | ڈیفالٹ اسٹور محفوظ نہیں ہوا۔ انٹرنیٹ چیک کریں اور دوبارہ کوشش کریں۔
+Branch | برانچ
+Count the cash in the drawer now ( | دراز میں موجود نقد رقم ابھی گنیں (
+Count all the cash in the drawer now ( | دراز میں موجود تمام نقد رقم ابھی گنیں (
+Start selling | فروخت شروع کریں
+Management portal | مینجمنٹ پورٹل
+Low stock | کم اسٹاک
+Stock | اسٹاک
+Admin | ایڈمن
+End session | شفٹ ختم کریں
+Search menu… | مینو میں تلاش کریں…
+Tap an item to start an order | آرڈر شروع کرنے کے لیے کوئی آئٹم دبائیں
+Customer phone (optional) | گاہک کا موبائل نمبر (اختیاری)
+Name | نام
+Subtotal | ذیلی کل
+VAT | ٹیکس (VAT)
+Total | کل
+Clear | صاف کریں
+Pay | ادائیگی
+Note | نوٹ
+e.g. no salt | مثلاً نمک کے بغیر
+One less | ایک کم
+One more | ایک اور
+Quantity | تعداد
+Choose quantity 1 to 9 | 1 سے 9 تک تعداد منتخب کریں
+Cancel | منسوخ
+Add | شامل کریں
+Choose the size | سائز منتخب کریں
+Payment | ادائیگی
+Cash | نقد
+Card | کارڈ
+Cash + card | نقد + کارڈ
+Cash received | وصول شدہ نقد
+Change: | واپس دینے والی رقم:
+Card amount | کارڈ کی رقم
+Cash part: | نقد حصہ:
+Print receipt for this customer | اس گاہک کے لیے رسید پرنٹ کریں
+Back | واپس
+Confirm payment | ادائیگی کی تصدیق کریں
+Order | آرڈر
+paid | ادا شدہ
+Print receipt | رسید پرنٹ کریں
+New order | نیا آرڈر
+OK | ٹھیک ہے
+Notes | نوٹس
+Takeaway | ٹیک اوے
+Dine-in | یہیں کھانا
+Drive-thru | ڈرائیو تھرو
+Pick-up | پک اپ
+Delivery | ڈیلیوری
+All | سب
+List | فہرست
+Grid | گرڈ
+Large | بڑا
+Medium | درمیانہ
+Small | چھوٹا
+By category | قسم کے لحاظ سے
+Groups | گروپ
+Combo | کومبو
+Other | دیگر
+No items. | کوئی آئٹم نہیں۔
+Free | مفت
+free | مفت
+Remove | ہٹائیں
+Clear the current order and sign out? | موجودہ آرڈر صاف کر کے سائن آؤٹ کریں؟
+Clear this order? | یہ آرڈر صاف کریں؟
+End your session before signing out. | سائن آؤٹ سے پہلے اپنی شفٹ ختم کریں۔
+Check your email to confirm the account, then sign in. | اکاؤنٹ کی تصدیق کے لیے اپنی ای میل دیکھیں، پھر سائن ان کریں۔
+Not added yet. Check that the email in Staff is spelled exactly like the one above. | ابھی شامل نہیں کیا گیا۔ دیکھیں کہ اسٹاف میں ای میل بالکل اوپر والی ای میل جیسی لکھی ہو۔
+Cash received is less than the total. | وصول شدہ نقد کل رقم سے کم ہے۔
+Finish or clear the current order first. | پہلے موجودہ آرڈر مکمل کریں یا صاف کریں۔
+Everything is above its alert level. | تمام اسٹاک کافی ہے۔
+Cash you counted | آپ کی گنی ہوئی نقد رقم
+Done | مکمل
+Orders | آرڈرز
+Cash sales | نقد فروخت
+Card sales | کارڈ فروخت
+Opening cash | شروع کی نقد رقم
+Expected in drawer | دراز میں متوقع رقم
+Counted | گنی ہوئی
+Difference | فرق
+Invalid login credentials | ای میل یا پاس ورڈ غلط ہے
+User already registered | یہ ای میل پہلے سے رجسٹرڈ ہے
+Email not confirmed | ای میل کی تصدیق نہیں ہوئی
+Password should be at least 6 characters. | پاس ورڈ کم از کم 6 حروف کا ہونا چاہیے۔
+Failed to fetch | انٹرنیٹ سے رابطہ نہیں ہو سکا
+0 items | 0 آئٹم
+1 item | 1 آئٹم
+Next | آگے
+‹ Add more | ‹ مزید شامل کریں
+Review | جائزہ
+Changing a paid order | ادا شدہ آرڈر میں تبدیلی
+Sold out | ختم
+Tap an item to mark it sold out. | جو آئٹم ختم ہو گیا ہو اسے دبائیں۔
+Tap again when it's back | دوبارہ آ جائے تو پھر دبائیں
+Tap again when it's back. | دوبارہ آ جائے تو پھر دبائیں۔
+This item is sold out. To sell it again, press Sold out and tap it. | یہ آئٹم ختم ہے۔ دوبارہ بیچنے کے لیے "ختم" دبائیں، پھر آئٹم دبائیں۔
+Online | آن لائن
+Online orders | آن لائن آرڈرز
+Close | بند کریں
+Accept | قبول کریں
+Ready | تیار ہے
+Picked up | گاہک نے لے لیا
+Print | پرنٹ
+Out for delivery | ڈیلیوری کے لیے روانہ
+Delivered | پہنچا دیا
+Deliver to | یہاں پہنچائیں
+Customers see | گاہکوں کو نظر آتا ہے
+Busy 30 min | 30 منٹ مصروف
+Opens again by itself at | خود دوبارہ کھلنے کا وقت
+Online orders stay closed until you press Open. | جب تک آپ "کھلا" نہ دبائیں، آن لائن آرڈرز بند رہیں گے۔
+Outside the opening hours now, so customers can't order. | ابھی کام کے اوقات نہیں ہیں، اس لیے گاہک آرڈر نہیں کر سکتے۔
+Customers can order now. | گاہک ابھی آرڈر کر سکتے ہیں۔
+Open | کھلا
+Closed | بند
+Busy | مصروف
+New | نیا
+Preparing | تیار ہو رہا ہے
+Order note | آرڈر کا نوٹ
+No online orders waiting. | کوئی آن لائن آرڈر انتظار میں نہیں۔
+In store only | صرف دکان میں
+Tap an item to take it off the e-menu. | آن لائن مینو سے ہٹانے کے لیے آئٹم دبائیں۔
+You can still sell it here. Tap again to put it back. | آپ اسے یہاں بیچ سکتے ہیں۔ آن لائن واپس لانے کے لیے دوبارہ دبائیں۔
+No internet: orders can't be saved until it's back | انٹرنیٹ نہیں ہے: واپس آنے تک آرڈر محفوظ نہیں ہو سکتے
+To leave, press End session or Sign out. | جانے کے لیے "شفٹ ختم کریں" یا "سائن آؤٹ" دبائیں۔
+Wrong item | غلط آئٹم
+Customer changed their mind | گاہک نے ارادہ بدل دیا
+Quality problem | کوالٹی کا مسئلہ
+Took too long | بہت دیر لگی
+Item not available | آئٹم دستیاب نہیں
+Orders in this session | اس شفٹ کے آرڈرز
+Tap an order to print it, or to add and remove items. | پرنٹ کرنے یا آئٹم شامل اور ہٹانے کے لیے آرڈر دبائیں۔
+Order number | آرڈر نمبر
+Save or cancel the change you started first. | پہلے شروع کی ہوئی تبدیلی محفوظ کریں یا منسوخ کریں۔
+Cancelled | منسوخ شدہ
+Changed | تبدیل شدہ
+Completed | مکمل
+All items removed | تمام آئٹم ہٹا دیے گئے
+No order with that number. | اس نمبر کا کوئی آرڈر نہیں۔
+No orders in this session yet. | اس شفٹ میں ابھی کوئی آرڈر نہیں۔
+What changed | کیا تبدیل ہوا
+Add or remove items | آئٹم شامل کریں یا ہٹائیں
+Cancel change | تبدیلی منسوخ کریں
+Tap an item in the menu to add it | شامل کرنے کے لیے مینو میں آئٹم دبائیں
+Remove one less | ایک کم ہٹائیں
+Remove one more | ایک اور ہٹائیں
+Already paid | پہلے ہی ادا شدہ
+Save change | تبدیلی محفوظ کریں
+No money to collect or give back | نہ رقم لینی ہے نہ واپس کرنی ہے
+Why is it removed? | اسے کیوں ہٹایا جا رہا ہے؟
+Write the reason | وجہ لکھیں
+Was it already made? | کیا یہ پہلے ہی بن چکا تھا؟
+No, back to stock | نہیں، اسٹاک میں واپس
+Yes, count as waste | ہاں، ضائع شمار کریں
+How does the customer pay the difference? | گاہک فرق کی رقم کیسے ادا کرے گا؟
+Give back as | واپسی کا طریقہ
+Print the new receipt | نئی رسید پرنٹ کریں
+Write the reason. | وجہ لکھیں۔
+Choose why it is removed. | ہٹانے کی وجہ منتخب کریں۔
+Say whether it was already made. | بتائیں کہ یہ پہلے بن چکا تھا یا نہیں۔
+All items were removed. | تمام آئٹم ہٹا دیے گئے۔
+Loading… | لوڈ ہو رہا ہے…
+Dashboard | ڈیش بورڈ
+Alerts | الرٹس
+Cashier sessions | کیشیئر شفٹیں
+Menu | مینو
+E-menu | آن لائن مینو
+Inventory | انوینٹری
+Suppliers & purchases | سپلائرز اور خریداری
+Branches | برانچیں
+Staff | اسٹاف
+Receipt design | رسید کا ڈیزائن
+Business settings | کاروبار کی سیٹنگز
+Open cashier | کیشیئر کھولیں
+Save | محفوظ کریں
+Something went wrong | کچھ غلط ہو گیا
+No access | رسائی نہیں
+Your account has been deactivated. Ask the owner to reactivate it. | آپ کا اکاؤنٹ بند کر دیا گیا ہے۔ مالک سے اسے دوبارہ چالو کرنے کو کہیں۔
+This portal is for owners, managers and accountants. Cashiers use the cashier screen. | یہ پورٹل مالکان، مینیجرز اور اکاؤنٹنٹس کے لیے ہے۔ کیشیئر اپنی کیشیئر اسکرین استعمال کریں۔
+Back to sign in | سائن ان پر واپس
+Today | آج
+Yesterday | گزشتہ کل
+Customer | گاہک
+Time | وقت
+Status | حالت
+Type | قسم
+Reason: | وجہ:
+Print a test | ٹیسٹ پرنٹ کریں
+Allow pop-ups to print | پرنٹ کے لیے پاپ اپ کی اجازت دیں
+Size | سائز
+Sizes | سائز
+Price | قیمت
+Not allowed | اجازت نہیں
+Not allowed for this business | اس کاروبار کے لیے اجازت نہیں
+Order is empty | آرڈر خالی ہے
+Order not found | آرڈر نہیں ملا
+Card amount must be between 0 and the total | کارڈ کی رقم 0 اور کل رقم کے درمیان ہونی چاہیے
+Enter a valid email | درست ای میل لکھیں
+Enter the cash counted in the drawer | دراز میں گنی ہوئی نقد رقم لکھیں
+Open a shift before selling | فروخت سے پہلے شفٹ شروع کریں
+Start a session first | پہلے شفٹ شروع کریں
+You already have an open shift at another branch. Close it first. | دوسری برانچ میں آپ کی شفٹ کھلی ہے۔ پہلے اسے بند کریں۔
+You are assigned to another branch | آپ دوسری برانچ میں مقرر ہیں
+This order is cancelled | یہ آرڈر منسوخ ہے
+This order was already changed. Open it again to see it as it is now | یہ آرڈر پہلے ہی تبدیل ہو چکا ہے۔ تازہ حالت دیکھنے کے لیے دوبارہ کھولیں
+This session has already ended | یہ شفٹ پہلے ہی ختم ہو چکی ہے
+This session has ended | یہ شفٹ ختم ہو چکی ہے
+Your account is not active for this business | اس کاروبار کے لیے آپ کا اکاؤنٹ فعال نہیں
+Branch not found | برانچ نہیں ملی
+Branch not found or inactive | برانچ نہیں ملی یا بند ہے
+the cashier screen | کیشیئر اسکرین
+the Accountant view | اکاؤنٹنٹ اسکرین
+kcal | کیلوریز
+Show password | پاس ورڈ دکھائیں
+Hide password | پاس ورڈ چھپائیں
+Caps Lock is on: letters are typed in CAPITALS | Caps Lock آن ہے: حروف بڑے (CAPITAL) لکھے جا رہے ہیں
+Staff can also choose their own language on the sign-in page. | اسٹاف سائن ان صفحے پر اپنی زبان خود بھی منتخب کر سکتا ہے۔
+Refund not finished | رقم کی واپسی مکمل نہیں ہوئی
+Refunded | رقم واپس کر دی گئی
+Declined | مسترد
+Refund | رقم کی واپسی
+Full refund | پوری رقم کی واپسی
+Wrong order | غلط آرڈر
+Charged by mistake | غلطی سے رقم کاٹی گئی
+Manager PIN | مینیجر کا PIN
+A manager must set a refund PIN first: Management, Orders, My refund PIN. | پہلے مینیجر کو رقم واپسی کا PIN بنانا ہوگا: مینجمنٹ، آرڈرز، My refund PIN۔
+This order was paid by a card tap. Refund it on that device, with the latest Aqiq POS app. | اس آرڈر کی ادائیگی کارڈ ٹیپ کر کے ہوئی تھی۔ رقم اسی ڈیوائس پر، Aqiq POS کی تازہ ترین ایپ سے واپس کریں۔
+The whole order is refunded, the same way it was paid | پورے آرڈر کی رقم اسی طریقے سے واپس ہوگی جس سے ادا کی گئی تھی
+To the same card, by tapping it | اسی کارڈ پر، کارڈ ٹیپ کر کے
+On the card machine, to the same card. Do this first | کارڈ مشین پر، اسی کارڈ میں۔ پہلے یہ کریں
+In cash | نقد
+⚠️ Refunds must follow management's policy. If this one doesn't, you may be held responsible. | ⚠️ رقم کی واپسی مینجمنٹ کی پالیسی کے مطابق ہونی چاہیے۔ اگر ایسا نہ ہوا تو آپ ذمہ دار ٹھہرائے جا سکتے ہیں۔
+I acknowledge | میں نے سمجھ لیا ہے
+Choose the reason. | وجہ منتخب کریں۔
+Tick “I acknowledge” first | پہلے "میں نے سمجھ لیا ہے" پر نشان لگائیں
+The manager must type their 6-digit PIN. | مینیجر کو اپنا 6 ہندسوں کا PIN لکھنا ہوگا۔
+Tap the same card or phone that paid | وہی کارڈ یا فون ٹیپ کریں جس سے ادائیگی ہوئی تھی
+Not refunded | رقم واپس نہیں ہوئی
+Refund not clear yet | رقم کی واپسی ابھی واضح نہیں
+The refund was cancelled. | رقم کی واپسی منسوخ کر دی گئی۔
+No money was given back, and the order has not changed. | کوئی رقم واپس نہیں ہوئی، اور آرڈر میں کوئی تبدیلی نہیں ہوئی۔
+NearPay gave no clear answer. Don't refund again. A manager must look for it in NearPay, then open this order in Orders. | NearPay سے واضح جواب نہیں ملا۔ دوبارہ رقم واپس نہ کریں۔ مینیجر اسے NearPay میں دیکھے، پھر آرڈرز میں یہ آرڈر کھولے۔
+No internet: the order updates by itself when the connection is back. Don't refund it again. | انٹرنیٹ نہیں ہے: رابطہ بحال ہونے پر آرڈر خود اپ ڈیٹ ہو جائے گا۔ دوبارہ رقم واپس نہ کریں۔
+Look for this refund in the NearPay dashboard: | یہ واپسی NearPay ڈیش بورڈ میں تلاش کریں:
+Yes, NearPay shows the refund | ہاں، NearPay میں واپسی نظر آ رہی ہے
+No, it was not refunded | نہیں، رقم واپس نہیں ہوئی
+The order has not changed. You can start the refund again. | آرڈر میں کوئی تبدیلی نہیں ہوئی۔ آپ واپسی دوبارہ شروع کر سکتے ہیں۔
+Money back needs a full refund with a manager PIN. Refund the order, then make a new one. | رقم واپس کرنے کے لیے مینیجر کے PIN کے ساتھ پوری رقم کی واپسی ضروری ہے۔ آرڈر کی رقم واپس کریں، پھر نیا آرڈر بنائیں۔
+Money back needs a full refund with a manager PIN. Refund the order, then make a new one | رقم واپس کرنے کے لیے مینیجر کے PIN کے ساتھ پوری رقم کی واپسی ضروری ہے۔ آرڈر کی رقم واپس کریں، پھر نیا آرڈر بنائیں
+Wrong manager PIN | مینیجر کا PIN غلط ہے
+Too many wrong PINs. Try again in 15 minutes | کئی بار غلط PIN لکھا گیا۔ 15 منٹ بعد دوبارہ کوشش کریں
+This order is already cancelled or refunded | یہ آرڈر پہلے ہی منسوخ ہے یا اس کی رقم واپس ہو چکی ہے
+Online orders can't be refunded here | آن لائن آرڈرز کی رقم یہاں سے واپس نہیں ہو سکتی
+Only orders from your open session can be refunded here | یہاں صرف آپ کی کھلی شفٹ کے آرڈرز کی رقم واپس ہو سکتی ہے
+This order already has a refund that isn't finished | اس آرڈر کی ایک واپسی پہلے سے نامکمل ہے
+This order has a refund that isn't finished | اس آرڈر کی ایک واپسی نامکمل ہے
+A refund isn't finished. Open Orders and settle it with a manager first | ایک واپسی نامکمل ہے۔ پہلے آرڈرز کھولیں اور مینیجر کے ساتھ اسے مکمل کریں
+Amount | رقم
+Card machine | کارڈ مشین
+Card machine: PRACTICE | کارڈ مشین: مشق
+Card machine: on | کارڈ مشین: آن
+For this computer only. | صرف اس کمپیوٹر کے لیے۔
+Test the link (no charge) | کنکشن ٹیسٹ کریں (رقم نہیں کٹے گی)
+A manager must change this. | یہ صرف مینیجر تبدیل کر سکتا ہے۔
+Connecting… | کنیکٹ ہو رہا ہے…
+✅ The card machine is linked. | ✅ کارڈ مشین منسلک ہے۔
+WebECR isn't running on this computer, or the browser blocked it. | اس کمپیوٹر پر WebECR نہیں چل رہا، یا براؤزر نے اسے روک دیا ہے۔
+The card machine didn't answer. Check that it is on and its cable is in. | کارڈ مشین نے جواب نہیں دیا۔ دیکھیں کہ وہ آن ہے اور تار لگی ہے۔
+The card machine isn't connected to WebECR. Check the cable and the port in Terminal. | کارڈ مشین WebECR سے منسلک نہیں۔ تار اور Terminal میں پورٹ چیک کریں۔
+The card machine disconnected. | کارڈ مشین کا رابطہ ٹوٹ گیا۔
+Pay now | ابھی ادا کریں
+PRACTICE: no card is charged and the order is not saved | مشق: کارڈ سے رقم نہیں کٹتی اور آرڈر محفوظ نہیں ہوتا
+Checking the order… | آرڈر چیک ہو رہا ہے…
+Sending the amount to the card machine… | رقم کارڈ مشین کو بھیجی جا رہی ہے…
+Customer: tap or insert the card | گاہک: کارڈ ٹیپ کریں یا مشین میں ڈالیں
+Card declined, not charged | کارڈ مسترد، رقم نہیں کٹی
+The card was not charged. | کارڈ سے رقم نہیں کٹی۔
+Check the card amount. | کارڈ کی رقم چیک کریں۔
+A price has changed. Reload the page to refresh the menu. | ایک قیمت بدل گئی ہے۔ مینو تازہ کرنے کے لیے صفحہ دوبارہ لوڈ کریں۔
+Paid. Saving the order… | ادائیگی ہو گئی۔ آرڈر محفوظ ہو رہا ہے…
+Card paid, order not saved yet | کارڈ سے ادائیگی ہو گئی، آرڈر ابھی محفوظ نہیں ہوا
+Was this card charged? | کیا اس کارڈ سے رقم کٹی؟
+Don't charge the customer again. Press Save order. | گاہک سے دوبارہ رقم نہ لیں۔ "آرڈر محفوظ کریں" دبائیں۔
+There was no clear answer. Look at the card machine's last receipt before you charge again. | واضح جواب نہیں ملا۔ دوبارہ رقم لینے سے پہلے کارڈ مشین کی آخری رسید دیکھیں۔
+Cancelled or timed out on the card machine. | کارڈ مشین پر منسوخ ہوا یا وقت ختم ہو گیا۔
+Save order | آرڈر محفوظ کریں
+It was paid: save the order | ادائیگی ہو گئی تھی: آرڈر محفوظ کریں
+It was not paid | ادائیگی نہیں ہوئی
+I refunded it on the card machine | میں نے کارڈ مشین پر رقم واپس کر دی
+Are you sure? This payment will have no order in Aqiq POS. | کیا آپ کو یقین ہے؟ Aqiq POS میں اس ادائیگی کا کوئی آرڈر نہیں ہوگا۔
+`;
+// Urdu: the same kind of list, [pattern, Urdu]. Only what the cashier and barista see.
+const PATTERNS_UR = [
+  [/^Refund order #(\d+)$/, "آرڈر #$1 کی رقم واپس کریں"],
+  [/^Order #(\d+) refunded$/, "آرڈر #$1 کی رقم واپس کر دی گئی"],
+  [/^Order #(\d+): was it refunded\?$/, "آرڈر #$1: کیا رقم واپس ہوئی؟"],
+  [/^Refund ([\d.,]+)$/, "$1 واپس کریں"],
+  [/^([\d.,]+) refunded to the card\.$/, "$1 کارڈ پر واپس کر دیے گئے۔"],
+  [/^Give back ([\d.,]+) in cash\.$/, "$1 نقد واپس کریں۔"],
+  [/^at (\d.+)\.$/, "وقت $1۔"],
+  [/^Payment ID: (.*)$/, "ادائیگی نمبر: $1"],
+  [/^❌ (.+?) Card declined, ([\d.,]+) not charged$/, "❌ $1 کارڈ مسترد، $2 نہیں کٹے"],
+  [/^✅ (.+?) Then paid (by card|in cash|cash \+ card)$/, (m) => `✅ ${m[1]} پھر ادائیگی ہوئی: ${{ "by card": "کارڈ", "in cash": "نقد", "cash + card": "نقد + کارڈ" }[m[2]]}`],
+  [/^↩️ (.+?) (Refunded|Refund started) (.+) \(([^()]+)\)$/, (m) => `↩️ ${m[1]} ${m[2] === "Refunded" ? "رقم واپس کر دی گئی" : "واپسی شروع ہوئی"}: ${m[3].replace("to the card", "کارڈ پر").replace("in cash", "نقد")} (${Lang.find(m[4], "ur") ?? m[4]})`],
+  [/^Not paid · (.+)$/, "ادا نہیں ہوا · $1"],
+  [/^Refund: (.+)$/, "رقم کی واپسی: ~1"],
+  [/^Card declined(?: (\d+) times)?, then paid$/, (m) => `کارڈ${m[1] ? ` ${m[1]} بار` : ""} مسترد ہوا، پھر ادائیگی ہوئی`],
+  [/^(Refund: .+?|Card declined.*?, then paid) \/ (.+)$/, "~1 / ~2"],
+  [/^(.+) · ([\d.,]+) not charged$/, "$1 · $2 نہیں کٹے"],
+  [/^(\d.+) · cash ([\d.,]+) · card ([\d.,]+)$/, "$1 · نقد $2 · کارڈ $3"],
+  [/^(PRACTICE, not saved\. Card|Paid by card): (.+?)(?: · Take (.+) in cash)?$/, (m) => `${m[1] === "Paid by card" ? "کارڈ سے ادا شدہ" : "مشق، محفوظ نہیں ہوا۔ کارڈ"}: ${m[2]}${m[3] ? ` · ${m[3]} نقد لیں` : ""}`],
+  [/^Order #(\d+) is saved\. Print its receipt from Orders\.$/, "آرڈر #$1 محفوظ ہے۔ اس کی رسید آرڈرز سے پرنٹ کریں۔"],
+  [/^The machine said: (.+)$/, "مشین کا جواب: $1"],
+  [/^The machine approved a different amount: (.+)$/, "مشین نے مختلف رقم منظور کی: $1"],
+  [/^❌ (.+)$/, "❌ ~1"],
+  [/^(.+) kcal$/, "$1 کیلوریز"],
+  [/^VAT ([\d.]+)% ?\(included\)$/, "ٹیکس $1% (شامل)"],
+  [/^VAT ([\d.]+)%$/, "ٹیکس $1%"],
+  [/^Your session at (.+) is still open\. End it before you open another store\.$/, "$1 میں آپ کی شفٹ ابھی کھلی ہے۔ دوسرا اسٹور کھولنے سے پہلے اسے ختم کریں۔"],
+  [/^Your account is (\w+), so it can't open (.+?)\. Choose “(\w+)” and sign in again\.$/, "آپ کا اکاؤنٹ ~1 کا ہے، اس لیے ~2 نہیں کھل سکتی۔ \"~3\" منتخب کریں اور دوبارہ سائن ان کریں۔"],
+  [/^Your account is (\w+), so it can't open (.+)\.$/, "آپ کا اکاؤنٹ ~1 کا ہے، اس لیے ~2 نہیں کھل سکتی۔"],
+  [/^(.+) · session since (.+)$/, "$1 · شفٹ شروع: $2"],
+  [/^Not available in this size: (.+)$/, "اس سائز میں دستیاب نہیں: $1"],
+  [/^Change to give: (.+)$/, "واپس دینے والی رقم: $1"],
+  [/^Total: (.*)$/, "کل: $1"],
+  [/^Low stock: (.+)$/, (m) => "کم اسٹاک: " + m[1].replace(/ left\)/g, ")")],
+  [/^\(alert at (.+)\)$/, "(الرٹ کی حد $1)"],
+  [/^Started (.+) with (.+) in the drawer\.$/, "$1 پر شروع ہوئی، دراز میں $2 تھے۔"],
+  [/^Session ended at (.+)\.$/, "شفٹ $1 پر ختم ہوئی۔"],
+  [/^(\d+) items$/, "$1 آئٹم"],
+  [/^Collect ([\d.]+) in cash$/, "$1 نقد وصول کریں"],
+  [/^Give back ([\d.]+) in cash$/, "$1 نقد واپس کریں"],
+  [/^Collect ([\d.]+) by card on the terminal$/, "کارڈ مشین پر $1 وصول کریں"],
+  [/^Refund ([\d.]+) to the card on the terminal$/, "کارڈ مشین پر $1 کارڈ میں واپس کریں"],
+  [/^((?:Collect|Give back|Refund) .+?)\. ((?:Collect|Give back|Refund) .+)$/, "~1۔ ~2"],
+  [/^Collect ([\d.]+)$/, "$1 وصول کریں"],
+  [/^Give back ([\d.]+)$/, "$1 واپس کریں"],
+  [/^Change order #(\d+)$/, "آرڈر #$1 تبدیل کریں"],
+  [/^Changing order #(\d+)$/, "آرڈر #$1 تبدیل ہو رہا ہے"],
+  [/^Order #(\d+) cancelled$/, "آرڈر #$1 منسوخ ہو گیا"],
+  [/^Order #(\d+) changed$/, "آرڈر #$1 تبدیل ہو گیا"],
+  [/^Order #(\d+)$/, "آرڈر #$1"],
+  [/^New total (.+)$/, "نیا کل $1"],
+  [/^Removing (\d+) of (\d+)$/, "$2 میں سے $1 ہٹا رہے ہیں"],
+  [/^Total ([\d.,]+) → ?(.*)$/, "کل $1 ← $2"],
+  [/^Total (.+)$/, "کل $1"],
+  [/^(Removed .+?) \/ (.+)$/, "~1 / ~2"],
+  [/^(Added .+?) \/ (.+)$/, "~1 / ~2"],
+  [/^(Removed .+?); (Added .+)$/, "~1؛ ~2"],
+  [/^Removed (.+) \(([^()]+)\)$/, "ہٹایا گیا: $1 (~2)"],
+  [/^Removed (.+)$/, "ہٹایا گیا: $1"],
+  [/^Added (\d.*)$/, "شامل کیا گیا: $1"],
+  [/^− Removed (.+)$/, "− ہٹایا گیا: $1"],
+  [/^＋ Added (.+)$/, "＋ شامل کیا گیا: $1"],
+  [/^· already made, counted as waste$/, "· پہلے بن چکا تھا، ضائع شمار ہوا"],
+  [/^· not made, back to stock$/, "· نہیں بنا تھا، اسٹاک میں واپس"],
+  [/^· cash ([+−][\d.,]+)(?: · card ([+−][\d.,]+))?$/, (m) => `· نقد ${m[1]}${m[2] ? ` · کارڈ ${m[2]}` : ""}`],
+  [/^· card ([+−][\d.,]+)$/, "· کارڈ $1"],
+  [/^Sold out: (.+)$/, "ختم: $1"],
+  [/^(.+) is sold out\. Management is notified\.$/, "$1 ختم ہے۔ مینجمنٹ کو اطلاع دے دی گئی۔"],
+  [/^(.+) is back on sale$/, "$1 دوبارہ دستیاب ہے"],
+  [/^(.+) has an item inside it that is sold out$/, "$1 میں شامل ایک آئٹم ختم ہے"],
+  [/^(.+) is in the current order\. Remove it before payment\.$/, "$1 موجودہ آرڈر میں ہے۔ ادائیگی سے پہلے اسے ہٹائیں۔"],
+  [/^New online order (.+)$/, "نیا آن لائن آرڈر $1"],
+  [/^Online orders can't load: (.+)$/, "آن لائن آرڈرز لوڈ نہیں ہو سکے: ~1"],
+  [/^Order note: (.+)$/, "آرڈر کا نوٹ: $1"],
+  [/^The change is saved, but the receipt didn't print: (.+)$/, "تبدیلی محفوظ ہو گئی، لیکن رسید پرنٹ نہیں ہوئی: $1"],
+  [/^(\S+@\S+) · (\w+)$/, (m) => `${m[1]} · ${Lang.find(m[2][0].toUpperCase() + m[2].slice(1), "ur") ?? m[2]}`],
+  [/^(\S+@\S+) · (\w+) · Store (\d+)$/, (m) => `${m[1]} · ${Lang.find(m[2][0].toUpperCase() + m[2].slice(1), "ur") ?? m[2]} · اسٹور ${m[3]}`],
+  [/^Product not available: (.+)$/, "آئٹم دستیاب نہیں: $1"],
+  [/^You can return up to (.+) of (.+)$/, "$2 میں سے زیادہ سے زیادہ $1 واپس ہو سکتے ہیں"],
+];
+
 // =====================================================================
 const Lang = {
   cur: "en",
-  list: [["en", "us", "English"], ["es", "es", "Español"], ["fr", "fr", "Français"], ["ar", "sa", "العربية"]],
-  ready: ["en", "es", "fr", "ar"],
+  list: [["ar", "العربية"], ["ur", "اردو"], ["en", "English"]], // the choices on the screen, names only
+  // still translated, for a shop set to one of them in Business settings; shown only while it is in use
+  more: [["fr", "Français"], ["es", "Español"]],
+  ready: ["en", "es", "fr", "ar", "ur"],
   words: null,
-  locale: () => (Lang.cur === "en" ? [] : Lang.cur === "ar" ? "ar-u-ca-gregory-nu-latn" : Lang.cur), // how dates are written
+  locale: () => (Lang.cur === "en" ? [] : Lang.cur === "ar" ? "ar-u-ca-gregory-nu-latn" : Lang.cur === "ur" ? "ur-u-ca-gregory-nu-latn" : Lang.cur), // how dates are written
   load() {
     Lang.words = new Map(WORDS.trim().split("\n").map((l) => { const [en, fr, es, ar] = l.split(" | "); return [en, { fr, es, ar }]; }));
+    WORDS_UR.trim().split("\n").forEach((l) => { const [en, ur] = l.split(" | "); Lang.words.set(en, { ...Lang.words.get(en), ur }); });
   },
   // one text; null when there is no translation
   find(text, lang) {
@@ -928,11 +1348,12 @@ const Lang = {
     const s = text.replace(/\s+/g, " ").trim().replace(/ · [\u0600-\u06FF][^A-Za-z]*?( ›)?$/, "$1");
     const next = s.endsWith(" ›"), key = next ? s.slice(0, -2) : s;
     const w = Lang.words.get(key);
-    if (w) return w[lang] + (next ? " ›" : "");
-    for (const [re, fr, es, ar] of PATTERNS) {
+    if (w?.[lang]) return w[lang] + (next ? " ›" : "");
+    if (w) return null;
+    for (const [re, fr, es, ar] of lang === "ur" ? PATTERNS_UR : PATTERNS) {
       const m = re.exec(s);
       if (!m) continue;
-      const to = { fr, es, ar }[lang];
+      const to = lang === "ur" ? fr : { fr, es, ar }[lang]; // the Urdu list has one language, in first place
       return typeof to === "function" ? to(m) : to.replace(/([$~])(\d)/g, (_, k, n) => (k === "~" ? Lang.find(m[n] || "", lang) ?? m[n] : m[n] || ""));
     }
     // several lines in one text: each line on its own
@@ -944,7 +1365,7 @@ const Lang = {
 
   // ---------- the page ----------
   // names typed by the shop, and printed receipts
-  SKIP: ".rcpt, #receipt, script, style, svg, textarea, datalist, .product .n, .product .ar, .size, .old-line .ar, .cat-h, #tb-biz, #tb-branch, #side-biz, #cats [data-cat]:not([data-cat=all]), #shift-biz, .shop-name, .js-email, .langs",
+  SKIP: ".rcpt, #receipt, script, style, svg, textarea, datalist, .product .n, .product .ar, .size, .old-line .ar, .cat-h, #tb-biz, #tb-branch, #side-biz, #cats [data-cat]:not([data-cat=all]), #shift-biz, .shop-name, .js-email, .langs, .js-langs",
   was: new WeakMap(), // text or element -> its English, to change language without reloading
   put(owner, k, value, set) {
     const seen = Lang.was.get(owner) || {};
@@ -985,15 +1406,13 @@ const Lang = {
     });
     Lang.watch.observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["placeholder", "title", "aria-label"] });
   },
-  // the flags
+  // the choices
   draw() {
     document.querySelectorAll(".js-langs").forEach((box) => {
-      box.innerHTML = Lang.list.map(([code, flag, name]) => {
-        const on = Lang.ready.includes(code);
-        return `<button type="button" data-lang="${code}" class="${code === Lang.cur ? "on" : ""}" ${on ? "" : "disabled"} aria-pressed="${code === Lang.cur}">
-          <img src="flags/${flag}.svg" alt="" width="32" height="24" /><span>${name}</span>${on ? "" : `<small>${T("Soon")}</small>`}</button>`;
+      box.innerHTML = [...Lang.list, ...Lang.more.filter(([c]) => c === Lang.cur)].map(([code, name]) => {
+        return `<button type="button" data-lang="${code}" lang="${code}" class="${code === Lang.cur ? "on" : ""}" aria-pressed="${code === Lang.cur}">${name}</button>`;
       }).join("");
-      box.querySelectorAll("button:not([disabled])").forEach((b) => (b.onclick = () => {
+      box.querySelectorAll("button").forEach((b) => (b.onclick = () => {
         try { localStorage.setItem("pos_lang_pick", b.dataset.lang); } catch {} // chosen by hand: stays after signing in
         Lang.set(b.dataset.lang);
       }));

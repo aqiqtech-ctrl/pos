@@ -34,10 +34,11 @@ const Ready = (() => {
     await unlock(); beep(); paint(); wake(); // rings once, so the customer knows how it sounds
   });
 
-  // The code holds only the order's long secret id. The cashier scans it to find the right order; it opens nothing by itself.
+  // The code holds only the order's long secret id. It is a link to the cashier screen, so the shop can scan it
+  // there or with any phone camera. Anyone else who opens it sees only the sign-in page.
   function qr(o, l) {
     if (typeof qrcode === "undefined" || o.status !== "paid" || o.step !== "ready") return "";
-    const q = qrcode(0, "M"); q.addData("AQIQ:" + o.id); q.make();
+    const q = qrcode(0, "M"); q.addData(`${location.origin}/?h=${o.id}`); q.make();
     return `<div class="qr"><div>${q.createSvgTag({ cellSize: 4, margin: 16, scalable: true })}</div><p>${T[l].show}</p></div>`;
   }
   function stop() { clearInterval(ringing); ringing = null; document.getElementById("ready-box")?.remove(); if (title) document.title = title; title = ""; if (!get().length) { lock?.release?.(); lock = null; } }

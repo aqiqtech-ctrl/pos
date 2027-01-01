@@ -48,7 +48,7 @@
   function stopCam() { stream?.getTracks().forEach((x) => x.stop()); stream = null; video.srcObject = null; cam.classList.add("hidden"); }
   function find(text) {
     const s = String(text).replace(/[٠-٩۰-۹]/g, (d) => "٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹".indexOf(d) % 10).trim();
-    const id = /AQIQ:([0-9a-f-]{36})/i.exec(s)?.[1].toLowerCase(), no = s.replace(/\D/g, "");
+    const id = /(?:AQIQ:|[?&]h=)([0-9a-f-]{36})/i.exec(s)?.[1].toLowerCase(), no = s.replace(/\D/g, "");
     if (!id && !no) return false;
     const is = (o) => (id ? o.id === id : String(o.order_no) === no), o = orders.find(is);
     if (!o) toast(finished().some(is) ? "This order was already handed over." : "No open online order with this code.", "warn");
@@ -76,11 +76,19 @@
       while (stream === mine) {
         if (modal.classList.contains("hidden")) return stopCam(); // the window was closed
         const text = video.videoWidth ? await read().catch(() => null) : null;
-        if (text && /^AQIQ:/i.test(text)) { stopCam(); find(text); return; }
+        if (text && /(^AQIQ:|[?&]h=)[0-9a-f-]{36}/i.test(text)) { stopCam(); find(text); return; }
         await new Promise((r) => setTimeout(r, 200));
       }
     } catch (e) { console.error(e); stopCam(); toast("The camera can't be opened. Type the order number.", "err"); }
   };
+
+  // opened from a phone camera: pos.aqiqtech.com/?h=... After signing in, that order comes up by itself.
+  let link = new URLSearchParams(location.search).get("h");
+  function openLink() {
+    const id = link; link = null;
+    history.replaceState(null, "", location.pathname);
+    modal.classList.remove("hidden"); find("?h=" + id);
+  }
 
   btn.onclick = () => { hit = null; render(); modal.classList.remove("hidden"); load(); };
 
@@ -174,6 +182,7 @@
       if (data.some((o) => o.fulfil_status === "new")) beep(); // keeps ringing until someone accepts
       seen = new Set(data.map((o) => o.id));
       render();
+      if (link) openLink();
     } catch (e) {
       if (!failed) toast("Online orders can't load: " + errText(e), "err");
       failed = true;

@@ -123,6 +123,7 @@
       <p class="small"><a href="admin.html" class="hidden js-admin">Management portal</a> &nbsp; <a href="#" class="js-logout">Sign out</a></p>
       <p class="hidden" id="shift-switch-box"><button type="button" class="btn block" id="shift-switch">⇄ Switch store</button></p>
       <p class="error" id="shift-error"></p>
+      <div class="langs js-langs"></div>
     </div>
   </section>
 
@@ -140,6 +141,7 @@
           Stock <span class="badge hidden" id="stock-count">0</span>
         </button>
         <button class="btn ghost js-theme">🌙 Dark</button>
+        <button class="btn ghost js-lang-open" title="Language" aria-label="Language">🌐</button>
         <a class="btn ghost hidden js-admin" href="admin.html">Admin</a>
         <button class="btn ghost" id="btn-close-shift">End session</button>
         <button class="btn ghost js-logout">Sign out</button>
@@ -175,6 +177,10 @@
   </section>
 
   <!-- ============ MODALS ============ -->
+  <div class="modal hidden" id="m-lang"><div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="lang-title">
+    <h2 id="lang-title">Language</h2><div class="langs js-langs"></div>
+    <div class="modal-actions"><button class="btn" data-close>Close</button></div></div></div>
+
   <div class="modal hidden" id="m-addons">
     <div class="modal-box">
       <h2 id="ma-title"></h2>

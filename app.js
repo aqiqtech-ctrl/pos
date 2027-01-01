@@ -47,6 +47,8 @@ document.addEventListener("click", (e) => {
   if (e.target.classList.contains("modal")) e.target.classList.add("hidden");
 });
 
+document.querySelectorAll(".js-lang-open").forEach((b) => (b.onclick = () => openModal("m-lang")));
+
 let toastTimer;
 function toast(msg, kind = "") {
   const t = $("toast");

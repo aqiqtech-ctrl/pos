@@ -49,15 +49,16 @@
 <script src="config.js"></script>
 <script src="ui.js"></script>
 <script src="emenu-login.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous"></script>
 <script src="emenu-alert.js"></script>
 <script>
 // Aqiq Tech POS: my-orders.html, the signed-in customer's orders.
 // ?s=577420,563632 are the shops to show. &b= is the menu the customer came from.
 const T = {
-  ar: { title: "طلباتي", other: "English", back: "› رجوع للمنيو", shops: "› كل فروع ديلامو", intro: "اكتب رقم جوالك لتشوف طلباتك وتتابعها.", phone: "رقم الجوال", next: "متابعة", bad: "أكمل رقم الجوال: 8 أرقام بعد 05",
+  ar: { title: "طلباتي", other: "English", back: "› رجوع للمنيو", shops: "› كل فروع ديلامو", edit: "تعديل الاسم", intro: "سجّل رقم جوالك وتابع طلباتك معنا", phone: "رقم الجوال", next: "متابعة", bad: "أكمل رقم الجوال: 8 أرقام بعد 05",
     now: "طلبك الآن", old: "طلبات سابقة", none: "ما عندك طلبات بعد", none2: "طلباتك المدفوعة بهذا الرقم تظهر هنا.", s1: "استلمنا طلبك", s2: "قيد التحضير", s3: "جاهز للاستلام", s3d: "في الطريق إليك",
     open: "طلب لم يكتمل", left: "لم يُرسل ولم يُدفع بعد", go: "أكمل الطلب", drop: "إلغاء وتفريغ السلة", dropask: "إلغاء هذا الطلب وتفريغ السلة؟", items: " صنف", again: "إعادة الطلب", swap: "في سلتك أصناف أخرى. نستبدلها بهذا الطلب؟", light: "الوضع الفاتح", darkl: "الوضع الداكن", done: "تم التسليم", void: "ملغي", pickup: "استلام", delivery: "توصيل", offers: "العروض", offersOn: "أرسلوا لي عروض ", me: "مسجل بالرقم ", out: "تسجيل الخروج", outask: "تسجيل الخروج من هذا الجهاز؟ سنطلب رمزاً جديداً في الطلب القادم.", net: "تعذر الاتصال. تأكد من الإنترنت وحاول مرة أخرى.", retry: "حاول مرة أخرى", wait: "لحظة…" },
-  en: { title: "My orders", other: "العربية", back: "‹ Back to the menu", shops: "‹ All Delamo shops", intro: "Enter your mobile number to see and track your orders.", phone: "Mobile number", next: "Continue", bad: "Complete the mobile number: 8 digits after 05",
+  en: { title: "My orders", other: "العربية", back: "‹ Back to the menu", shops: "‹ All Delamo shops", edit: "Edit name", intro: "Register your mobile number and track your orders with us", phone: "Mobile number", next: "Continue", bad: "Complete the mobile number: 8 digits after 05",
     now: "Your order now", old: "Earlier orders", none: "No orders yet", none2: "Paid orders with this number appear here.", s1: "Order received", s2: "Being prepared", s3: "Ready to pick up", s3d: "On the way to you",
     open: "Unfinished order", left: "Not sent and not paid yet", go: "Finish it", drop: "Cancel and empty the cart", dropask: "Cancel this order and empty the cart?", items: " items", again: "Re-order", swap: "Your cart has other items. Replace them with this order?", light: "Light mode", darkl: "Dark mode", done: "Completed", void: "Cancelled", pickup: "Pick-up", delivery: "Delivery", offers: "Offers", offersOn: "Send me offers from ", me: "Signed in as ", out: "Sign out", outask: "Sign out on this phone? We'll ask for a new code with your next order.", net: "Can't connect. Check your internet and try again.", retry: "Try again", wait: "One moment…" },
 };
@@ -105,7 +106,7 @@ $("lang").onclick = () => { lang = lang === "ar" ? "en" : "ar"; try { localStora
 
 function askPhone(value = "") {
   clearTimeout(timer); D = null;
-  $("box").innerHTML = `<div class="card"><p>${t("intro")}</p><form id="f"><label class="field">${t("phone")}<span class="tel"><b>05</b><input id="p" type="tel" inputmode="numeric" autocomplete="tel" dir="ltr" placeholder="XXXXXXXX" value="${esc(value)}" /></span></label>
+  $("box").innerHTML = `<div class="card"><h2>${t("intro")}</h2><form id="f"><label class="field">${t("phone")}<span class="tel"><b>05</b><input id="p" type="tel" inputmode="numeric" autocomplete="tel" dir="ltr" placeholder="XXXXXXXX" value="${esc(value)}" /></span></label>
     <div class="err" id="e" role="alert"></div><button class="main">${t("next")}</button></form></div>`;
   Login.phoneBox($("p"));
   redraw = () => askPhone($("p")?.value);
@@ -131,6 +132,11 @@ function card(o, now) {
     ${!now && o.lines.some((l) => l.product_id) ? `<button class="second again" data-again="${esc(o.id)}">↻ ${t("again")}</button>` : ""}</article>`;
 }
 const see = (o) => ({ id: o.id, no: o.order_no, status: o.status, step: o.fulfil_status, delivery: o.order_type === "delivery" });
+function nameCard() { // the only place where the name can be corrected
+  clearTimeout(timer); redraw = nameCard;
+  $("box").innerHTML = `<div class="card" id="c"></div>`;
+  Login.askName($("c"), { lang, done: () => { redraw = null; load(); } });
+}
 // what is waiting in the cart of each shop on this phone
 const carts = () => D.shops.flatMap((s) => { let c = []; try { c = JSON.parse(localStorage.getItem("em_cart_" + s.branch_id)) || []; } catch {} return c.length ? [{ s, c }] : []; });
 const cartCard = ({ s, c }) => `<article class="card open"><div class="row"><div class="shop">${/^https:\/\//.test(s.logo_url || "") ? `<img src="${esc(s.logo_url)}" alt="" />` : ""}<div><b>${esc(nm(s))}</b><div class="muted">${t("left")}</div></div></div></div>
@@ -141,11 +147,12 @@ function draw() {
   // an order the shop forgot to close doesn't stay "now" for ever
   const now = D.orders.filter((o) => o.status === "paid" && o.fulfil_status !== "done" && Date.now() - new Date(o.created_at) < 864e5), old = D.orders.filter((o) => !now.includes(o));
   const open = carts();
-  $("box").innerHTML = `${open.length ? `<h2 class="h">${t("open")}</h2>${open.map(cartCard).join("")}` : ""}${now.length ? `<h2 class="h">${t("now")}</h2>${now.map((o) => card(o, true)).join("")}` : ""}
+  $("box").innerHTML = `${Login.hello(lang) ? `<p style="font-size:20px;font-weight:700;margin:4px 0 0">${esc(Login.hello(lang))} 👋</p>` : ""}${open.length ? `<h2 class="h">${t("open")}</h2>${open.map(cartCard).join("")}` : ""}${now.length ? `<h2 class="h">${t("now")}</h2>${now.map((o) => card(o, true)).join("")}` : ""}
     ${old.length ? `<h2 class="h">${t("old")}</h2>${old.map((o) => card(o)).join("")}` : ""}
     ${D.orders.length || open.length ? "" : `<div class="card" style="text-align:center"><h2>${t("none")}</h2><p class="muted">${t("none2")}</p></div>`}
     ${D.shops.length ? `<h2 class="h">${t("offers")}</h2><div class="card">${D.shops.map((s) => `<label class="rem"><input type="checkbox" data-o="${esc(s.branch_id)}" ${s.offers ? "checked" : ""} /><span>${t("offersOn")}${esc(nm(s))}</span></label>`).join("")}<div class="err" id="oe" role="alert" style="min-height:0;margin:0"></div></div>` : ""}
-    <p class="muted" style="text-align:center;margin-top:26px">${t("me")}<b dir="ltr">${Login.mask(D.phone)}</b></p><button class="second" id="out">${t("out")}</button>`;
+    <p class="muted" style="text-align:center;margin-top:26px">${t("me")}<b dir="ltr">${Login.mask(D.phone)}</b></p><button class="second" id="name">${t("edit")}</button><button class="second" id="out">${t("out")}</button>`;
+  $("name").onclick = () => nameCard();
   $("box").querySelectorAll("[data-drop]").forEach((b) => (b.onclick = () => { if (!confirm(t("dropask"))) return; try { localStorage.removeItem("em_cart_" + b.dataset.drop); sessionStorage.removeItem("em_now"); } catch {} draw(); }));
   $("box").querySelectorAll("[data-again]").forEach((b) => (b.onclick = () => again(D.orders.find((o) => o.id === b.dataset.again))));
   $("box").querySelectorAll("[data-o]").forEach((c) => (c.onchange = async () => {
@@ -165,6 +172,7 @@ async function load() {
     const d = await Login.rpc("emenu_my_orders", { p_token: k, p_store_nos: stores });
     if (Login.token() !== k) return; // signed out meanwhile
     if (!d) { Login.clear(); return askPhone(); }
+    if (!Login.get().first) { await Login.sync().catch(() => {}); if (Login.token() === k && !Login.get().first) { D = d; return nameCard(); } }
     const same = JSON.stringify(d) === JSON.stringify(D); D = d; d.orders.forEach((o) => Ready.see(see(o), lang)); if (!same || redraw !== draw) draw();
   } catch {
     if (!D) { $("box").innerHTML = `<div class="card" style="text-align:center"><p>${t("net")}</p><button class="main" id="r">${t("retry")}</button></div>`; $("r").onclick = load; redraw = load; return; }

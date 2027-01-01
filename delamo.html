@@ -70,6 +70,7 @@ function draw() {
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
   for (const [id, k] of [["title", "title"], ["sub", "sub"], ["foot", "foot"], ["lang", "other"], ["mine", "mine"]]) document.getElementById(id).textContent = (id === "mine" ? "🧾 " : "") + t[k];
+  const first = get("em_login")?.first; if (first) document.getElementById("title").textContent = (lang === "ar" ? `أهلاً ${first}، ` : `Hello ${first}. `) + t.title;
   document.getElementById("shops").innerHTML = SHOPS.map((s) => {
     const d = live?.[s.no], st = d ? d.state : live ? "soon" : failed ? "net" : "wait";
     const [name, what] = s[lang], grey = st === "closed" || st === "soon";

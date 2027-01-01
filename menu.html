@@ -106,6 +106,7 @@
 <script src="config.js"></script>
 <script src="emenu-hours.js"></script>
 <script src="emenu-login.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous"></script>
 <script src="emenu-alert.js"></script>
 <script src="ui.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/moyasar-payment-form@2.3.4/dist/moyasar.umd.min.js"></script>
@@ -338,6 +339,7 @@ let active = [], leftover = false; // active: paid and being made. leftover: the
 const mineNos = () => (DELAMO.includes(M.shop.store_no) ? DELAMO : [M.shop.store_no]);
 async function loadActive() {
   const k = Login.token(); if (!k) { active = []; return; }
+  if (!Login.get().first) await Login.sync().catch(() => {});
   try {
     const d = await Login.rpc("emenu_my_orders", { p_token: k, p_store_nos: mineNos() });
     if (!d) { active = []; return; }
@@ -364,7 +366,7 @@ function savedCustomer() {
   let now = null; try { now = JSON.parse(sessionStorage.getItem("em_now")); } catch {}
   const me = Login.get(), old = store.get("em_customer"); // old: saved by the earlier version
   if (old && !old.remember) store.del("em_customer"); // it never asked, so it goes
-  return { ...(old?.remember ? { name: old.name, phone: old.phone } : {}), ...(now || {}), ...(me ? { phone: me.phone, name: now?.name || me.name } : {}) };
+  return { ...(old?.remember ? { name: old.name, phone: old.phone } : {}), ...(now || {}), ...(me ? { phone: me.phone } : {}) };
 }
 function forgetNow() { try { sessionStorage.removeItem("em_now"); } catch {} }
 const digits = Login.digits;
@@ -414,14 +416,14 @@ function cartSheet(error = "") {
       ${[["pickup", t("how1"), ""], ["delivery", t("how2") + esc(nm(M.shop.delivery)), deliveryFee() ? money(deliveryFee()) : t("free0")]].map(([k, label, price]) => `
       <label class="opt ${wayOff(k) ? "off" : ""}"><input type="radio" name="way" value="${k}" ${wayOff(k) ? "disabled" : c.delivery === (k === "delivery") ? "checked" : ""} /><span><b>${label}</b>${wayOff(k) ? `<small class="why">${wayOff(k)}</small>` : wayNote(k)}</span>${price ? `<span class="free" style="flex:none">${price}</span>` : ""}</label>`).join("")}</fieldset>`
       : `<p class="muted">${t("pickup")}</p>`}
-      ${M.shop.delivery ? `<label class="field ${c.delivery ? "" : "hidden"}" id="spot-box">${t("spot")}${esc(nm(M.shop.delivery))}${lang === "ar" ? "" : "?"}<input id="c-spot" maxlength="120" placeholder="${t("spoth")}" value="${esc(c.spot)}" /></label>` : ""}<label class="field">${t("name")}<input id="c-name" autocomplete="name" maxlength="60" required value="${esc(c.name)}" /></label>
-    ${me ? `<div class="who"><span>${t("as")}<b dir="ltr">${Login.mask(me.phone)}</b></span><button type="button" id="c-change">${t("change")}</button></div>` : `<label class="field">${t("phone")}${sa ? `<span class="tel"><b>05</b><input id="c-phone" type="tel" inputmode="numeric" autocomplete="tel" dir="ltr" placeholder="XXXXXXXX" required value="${esc((c.phone || "").replace(/^05/, ""))}" /></span>`
+      ${M.shop.delivery ? `<label class="field ${c.delivery ? "" : "hidden"}" id="spot-box">${t("spot")}${esc(nm(M.shop.delivery))}${lang === "ar" ? "" : "?"}<input id="c-spot" maxlength="120" placeholder="${t("spoth")}" value="${esc(c.spot)}" /></label>` : ""}
+    ${me ? `<div class="who"><span>${me.first ? `<b style="display:block;font-size:18px">${esc(Login.hello(lang))} 👋</b>` : ""}${t("as")}<b dir="ltr">${Login.mask(me.phone)}</b></span><button type="button" id="c-change">${t("change")}</button></div>` : `<label class="field">${t("phone")}${sa ? `<span class="tel"><b>05</b><input id="c-phone" type="tel" inputmode="numeric" autocomplete="tel" dir="ltr" placeholder="XXXXXXXX" required value="${esc((c.phone || "").replace(/^05/, ""))}" /></span>`
       : `<input id="c-phone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" required value="${esc(c.phone)}" />`}</label>`}
     <label class="field">${t("note")}<textarea id="c-note" rows="2" maxlength="200">${esc(c.note)}</textarea></label>
     <div class="err" id="c-err" role="alert">${esc(error)}</div>
     <button class="main center" id="c-go" ${M.open ? "" : "disabled"}>${t(M.open ? "review" : "st_" + M.state)}</button></form><button class="drop" type="button" id="c-drop">${t("clear")}</button>`);
   leftover = false; $("c-drop").onclick = dropCart;
-  const keep = () => (window.typed = { name: $("c-name").value.trim(), phone: me ? me.phone : sa ? "05" + digits($("c-phone").value) : $("c-phone").value.trim(), note: $("c-note").value.trim(),
+  const keep = () => (window.typed = { phone: me ? me.phone : sa ? "05" + digits($("c-phone").value) : $("c-phone").value.trim(), note: $("c-note").value.trim(),
     delivery: $("co").querySelector("[name=way]") ? { pickup: false, delivery: true }[$("co").querySelector("[name=way]:checked")?.value] : !!M.shop.delivery, // undefined: not chosen yet
     spot: $("c-spot")?.value.trim() || "" });
   $("co").oninput = () => ($("c-err").textContent = "");
@@ -456,7 +458,7 @@ function cartSheet(error = "") {
       if (!(await keysMatch())) throw new Error(t("nolive"));
       try { sessionStorage.setItem("em_now", JSON.stringify(c)); } catch {}
       if (sa && Login.get()?.phone !== c.phone) return codeSheet();
-      if (sa) Login.save({ ...Login.get(), name: c.name });
+      if (sa && !Login.get().first) { await Login.sync().catch(() => {}); if (!Login.get()) return codeSheet(); if (!Login.get().first) return nameSheet(); }
       reviewSheet();
     } catch (err) { if ($("c-err")) { $("c-err").textContent = err.message; btn.disabled = false; } }
   };
@@ -466,7 +468,7 @@ function cartSheet(error = "") {
 function codeSheet() {
   const c = window.typed, shop = nm(M.business);
   openSheet("");
-  Login.confirm($("box"), { phone: c.phone, lang, name: c.name, offersFor: shop, back: () => cartSheet(),
+  Login.confirm($("box"), { phone: c.phone, lang, offersFor: shop, back: () => cartSheet(),
     done: (offers) => {
       store.del("em_customer");
       if (offers) Login.rpc("emenu_set_offers", { p_token: Login.token(), p_branch_id: branchId, p_on: true }).catch(() => {});
@@ -474,6 +476,9 @@ function codeSheet() {
     } });
   redraw = () => codeSheet();
 }
+
+// signed in from before names were kept with the number
+function nameSheet() { openSheet(""); Login.askName($("box"), { lang, done: () => reviewSheet() }); redraw = () => nameSheet(); }
 
 // The customer checks everything once more. The order is sent only after "Confirm and pay".
 function reviewSheet() {
@@ -483,7 +488,7 @@ function reviewSheet() {
       ${l.addons.length ? `<div class="muted">+ ${l.addons.map((a) => esc(nm(a))).join("، ")}</div>` : ""}${l.note ? `<div class="muted">“${esc(l.note)}”</div>` : ""}</div>
       <span class="price">${money(unit(l) * l.qty)}</span></div>`).join("")}
     <div class="facts"><div><span>${t("recv")}</span><span>${c.delivery ? t("deliv") + esc(nm(M.shop.delivery)) + "<br>" + esc(c.spot) : t("pickup")}</span></div>
-      <div><span>${t("name")}</span><span>${esc(c.name)}</span></div><div><span>${t("phone")}</span><span dir="ltr">${esc(c.phone)}</span></div>
+      <div><span>${t("name")}</span><span>${esc(Login.name())}</span></div><div><span>${t("phone")}</span><span dir="ltr">${esc(c.phone)}</span></div>
       ${c.note ? `<div><span>${t("note")}</span><span>${esc(c.note)}</span></div>` : ""}</div>
     ${c.delivery ? `<div class="sum"><span>${t("fee")}</span><span>${fee ? money(fee) : t("free0")}</span></div>` : ""}
     ${s.vat ? `<div class="sum muted"><span>${t("vat")} ${Number(M.business.vat_rate)}%</span><span>${money(s.vat)}</span></div>` : ""}
@@ -502,7 +507,7 @@ function reviewSheet() {
       if (goneInCart().length) return cartSheet(goneText());
       if (wayProblem(c.delivery)) return cartSheet(wayProblem(c.delivery));
       const sa = M.business.currency === "SAR";
-      const order = await rpc(sa ? "emenu_order_signed" : "emenu_order", { ...(sa ? { p_token: Login.token() } : { p_phone: c.phone }), p_branch_id: branchId, p_delivery: c.delivery, p_spot: c.delivery ? c.spot : null, p_name: c.name, p_note: c.note || null,
+      const order = await rpc(sa ? "emenu_order_signed" : "emenu_order", { ...(sa ? { p_token: Login.token() } : { p_phone: c.phone }), p_branch_id: branchId, p_delivery: c.delivery, p_spot: c.delivery ? c.spot : null, p_name: Login.name(), p_note: c.note || null,
         p_lines: cart.map((l) => ({ product_id: l.p.id, qty: l.qty, addon_ids: l.addons.map((a) => a.id), note: l.note || null })) });
       store.set("em_branch", branchId);
       paySheet(order);

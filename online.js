@@ -14,7 +14,7 @@
     .oc.preparing { --c:#facc15; --t:#1c1206; --b:rgba(250,204,21,.22); } .oc.ready { --c:#15803d; --t:#fff; --b:rgba(34,197,94,.2); } .oc.done { --c:#2563eb; --t:#fff; --b:rgba(59,130,246,.14); }
     .oc .st { display:inline-block; background:var(--c); color:var(--t); border-radius:999px; padding:2px 12px; font-weight:700; }
     .oc .go { flex:1; background:var(--c); border-color:var(--c); color:var(--t); }
-    .oc .where { grid-column:1/-1; background:var(--panel); border-radius:8px; padding:6px 10px; margin-top:6px; }
+    .oc.hit { outline:4px solid var(--c); outline-offset:3px; margin-bottom:22px; } .oc .where { grid-column:1/-1; background:var(--panel); border-radius:8px; padding:6px 10px; margin-top:6px; }
     .oc.new .go { animation:oc-new 1s ease-in-out infinite; } .oc.preparing .go, .oc.ready .go { animation:oc-next 10s linear infinite; }
     @keyframes oc-new { 50% { opacity:.35; } } @keyframes oc-next { 0%,4%,8%,100% { opacity:1; } 2%,6% { opacity:.25; } }
     @media (prefers-reduced-motion:reduce) { .oc .go { animation:none !important; } }</style>`);
@@ -36,10 +36,53 @@
   const modal = document.createElement("div");
   modal.id = "m-online";
   modal.className = "modal hidden";
-  modal.innerHTML = `<div class="modal-box" style="max-width:560px"><h2>Online orders · طلبات المنيو</h2><div id="on-state"></div><div id="on-list"></div>
+  modal.innerHTML = `<div class="modal-box" style="max-width:560px"><h2>Online orders · طلبات المنيو</h2><div id="on-state"></div>
+    <form id="on-find" style="display:flex;gap:8px;margin-bottom:12px"><input id="on-code" placeholder="Order number or code" aria-label="Order number or code" autocomplete="off" style="flex:1;min-width:0" /><button class="btn" type="submit">Find</button><button class="btn primary" type="button" id="on-scan">📷 <span>Scan</span></button></form>
+    <div id="on-cam" class="hidden" style="margin-bottom:12px;text-align:center"><video playsinline muted style="width:100%;max-height:46vh;object-fit:cover;border-radius:12px;background:#000"></video><p class="muted small">Point the camera at the customer's code</p><button class="btn" type="button" id="on-stop">Stop</button></div><div id="on-list"></div>
     <div class="modal-actions"><button class="btn" data-close>Close</button></div></div>`;
   document.body.appendChild(modal);
-  btn.onclick = () => { render(); modal.classList.remove("hidden"); load(); };
+  // ---------- hand over: scan the customer's code, or type the order number ----------
+  // A USB or built-in barcode scanner also works: it types the code in the box and presses Enter.
+  let hit = null, stream = null;
+  const cam = document.getElementById("on-cam"), video = cam.querySelector("video");
+  function stopCam() { stream?.getTracks().forEach((x) => x.stop()); stream = null; video.srcObject = null; cam.classList.add("hidden"); }
+  function find(text) {
+    const s = String(text).replace(/[٠-٩۰-۹]/g, (d) => "٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹".indexOf(d) % 10).trim();
+    const id = /AQIQ:([0-9a-f-]{36})/i.exec(s)?.[1].toLowerCase(), no = s.replace(/\D/g, "");
+    if (!id && !no) return false;
+    const is = (o) => (id ? o.id === id : String(o.order_no) === no), o = orders.find(is);
+    if (!o) toast(finished().some(is) ? "This order was already handed over." : "No open online order with this code.", "warn");
+    hit = o?.id || null; render();
+    if (o) { beep(); modal.querySelector(".hit")?.scrollIntoView({ block: "center" }); }
+    return !!o;
+  }
+  document.getElementById("on-find").onsubmit = (e) => { e.preventDefault(); const i = document.getElementById("on-code"); if (i.value.trim()) find(i.value); i.value = ""; };
+  document.getElementById("on-stop").onclick = stopCam;
+  document.getElementById("on-scan").onclick = async () => {
+    if (stream) return stopCam();
+    try {
+      let read;
+      if ("BarcodeDetector" in window && (await BarcodeDetector.getSupportedFormats()).includes("qr_code")) {
+        const d = new BarcodeDetector({ formats: ["qr_code"] });
+        read = async () => (await d.detect(video))[0]?.rawValue;
+      } else {
+        if (!window.jsQR) await new Promise((ok, no) => { const x = document.createElement("script"); x.src = "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"; x.integrity = "sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx"; x.crossOrigin = "anonymous"; x.onload = ok; x.onerror = no; document.head.append(x); });
+        const c = document.createElement("canvas"), g = c.getContext("2d", { willReadFrequently: true });
+        read = async () => { const k = Math.min(1, 640 / video.videoWidth); c.width = video.videoWidth * k; c.height = video.videoHeight * k; g.drawImage(video, 0, 0, c.width, c.height); return window.jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height)?.data; };
+      }
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+      video.srcObject = stream; cam.classList.remove("hidden"); await video.play();
+      const mine = stream;
+      while (stream === mine) {
+        if (modal.classList.contains("hidden")) return stopCam(); // the window was closed
+        const text = video.videoWidth ? await read().catch(() => null) : null;
+        if (text && /^AQIQ:/i.test(text)) { stopCam(); find(text); return; }
+        await new Promise((r) => setTimeout(r, 200));
+      }
+    } catch (e) { console.error(e); stopCam(); toast("The camera can't be opened. Type the order number.", "err"); }
+  };
+
+  btn.onclick = () => { hit = null; render(); modal.classList.remove("hidden"); load(); };
 
   // Tablets only allow sound after a tap, so the first tap on the screen switches it on.
   let audio;
@@ -83,7 +126,8 @@
     const list = document.getElementById("on-list");
     const byNewest = (a, b) => new Date(b.created_at) - new Date(a.created_at);
     const all = [...orders].sort(byNewest).concat(finished().filter((d) => !orders.some((o) => o.id === d.id)).sort(byNewest));
-    const html = all.map((o) => `<div class="line oc ${o.fulfil_status}">
+    if (hit) all.sort((a, b) => (b.id === hit) - (a.id === hit));
+    const html = all.map((o) => `${o.id === hit ? `<div class="sub-h">Scanned order</div>` : ""}<div class="line oc ${o.fulfil_status}${o.id === hit ? " hit" : ""}">
       <span class="n">#${esc(o.order_no)} · ${esc(o.customer_name)}</span><span class="lt">${money(o.total)}</span>
       ${o.order_type === "delivery" ? `<div class="where"><b>🚶 <span>Deliver to</span> ${esc(shop?.place || "")}</b><div dir="auto">${esc(o.delivery_spot)}</div></div>` : ""}
       <span class="addons"><span class="st">${label(o)}</span> <span>paid</span> ${clock(o.created_at)} · <a href="tel:${esc(o.customer_phone)}">${esc(o.customer_phone)}</a></span>
@@ -101,6 +145,7 @@
       const { error } = await db.rpc("emenu_set_status", { p_order_id: o.id, p_status: next(o)[0] });
       if (error) { toast(errText(error), "err"); b.disabled = false; }
       else if (next(o)[0] === "done") keepDone([{ ...o, fulfil_status: "done", done_at: Date.now() }, ...finished()]);
+      if (!error) hit = null;
       load();
     }));
     list.querySelectorAll("[data-print]").forEach((b) => (b.onclick = () => {

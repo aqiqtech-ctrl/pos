@@ -244,6 +244,15 @@ Smallest order for delivery (0 = none) | Commande minimale pour la livraison (0 
 Minimum | Minimum | Mínimo | الحد الأدنى
 On | Activé | Activado | مفعّل
 Off | Désactivé | Desactivado | متوقف
+Order number or code | N° de commande ou code | N.º de pedido o código | رقم الطلب أو الرمز
+Find | Chercher | Buscar | بحث
+Scan | Scanner | Escanear | مسح الرمز
+Stop | Arrêter | Parar | إيقاف
+Point the camera at the customer's code | Visez le code du client avec la caméra | Apunte la cámara al código del cliente | وجّه الكاميرا إلى رمز العميل
+Scanned order | Commande scannée | Pedido escaneado | الطلب الممسوح
+This order was already handed over. | Cette commande a déjà été remise. | Este pedido ya se entregó. | تم تسليم هذا الطلب من قبل.
+No open online order with this code. | Aucune commande en ligne ouverte avec ce code. | No hay ningún pedido en línea abierto con este código. | لا يوجد طلب إلكتروني مفتوح بهذا الرمز.
+The camera can't be opened. Type the order number. | La caméra ne s'ouvre pas. Saisissez le numéro de commande. | No se puede abrir la cámara. Escriba el número de pedido. | تعذر فتح الكاميرا. اكتب رقم الطلب.
 No online orders waiting. | Aucune commande en ligne en attente. | No hay pedidos en línea pendientes. | لا توجد طلبات أونلاين بالانتظار.
 No internet: orders can't be saved until it's back | Pas d'internet : les commandes ne peuvent pas être enregistrées avant son retour | Sin internet: los pedidos no se pueden guardar hasta que vuelva | لا يوجد إنترنت: لا يمكن حفظ الطلبات حتى يعود الاتصال
 To leave, press End session or Sign out. | Pour quitter, appuyez sur Fermer la session ou Se déconnecter. | Para salir, pulse Cerrar caja o Cerrar sesión. | للخروج، اضغط إنهاء الوردية أو تسجيل الخروج.
@@ -1074,6 +1083,15 @@ Busy | مصروف
 New | نیا
 Preparing | تیار ہو رہا ہے
 Order note | آرڈر کا نوٹ
+Order number or code | آرڈر نمبر یا کوڈ
+Find | تلاش
+Scan | اسکین
+Stop | روکیں
+Point the camera at the customer's code | کیمرہ گاہک کے کوڈ پر رکھیں
+Scanned order | اسکین شدہ آرڈر
+This order was already handed over. | یہ آرڈر پہلے ہی دیا جا چکا ہے۔
+No open online order with this code. | اس کوڈ کا کوئی کھلا آن لائن آرڈر نہیں۔
+The camera can't be opened. Type the order number. | کیمرہ نہیں کھل سکا۔ آرڈر نمبر لکھیں۔
 No online orders waiting. | کوئی آن لائن آرڈر انتظار میں نہیں۔
 In store only | صرف دکان میں
 Tap an item to take it off the e-menu. | آن لائن مینو سے ہٹانے کے لیے آئٹم دبائیں۔

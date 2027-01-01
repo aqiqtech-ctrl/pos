@@ -3,6 +3,8 @@
 .side { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 18px 14px; gap: 6px; overflow-y: auto; }
 .side .brand { margin-bottom: 4px; }
 .side-biz { font-weight: 600; margin-bottom: 14px; }
+.side-biz:has(+ .side-switch:not(.hidden)) { margin-bottom: 0; }
+.side-switch { margin-bottom: 10px; padding: 8px 12px; color: var(--accent); flex: none; }
 .side nav { display: flex; flex-direction: column; gap: 2px; }
 .side nav a { padding: 10px 12px; border-radius: 10px; cursor: pointer; color: var(--ink); text-decoration: none; font-weight: 500; }
 .side nav a { display: flex; align-items: center; gap: 11px; }
@@ -91,6 +93,8 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
   .side nav { flex-direction: row; flex-wrap: wrap; }
   .side-foot .muted { display: none; }
   .side-biz { margin: 0; flex: 1; min-width: 150px; }
+  .side-switch { margin: 0; }
+  #btn-switch { display: none; }
   .side-foot { flex-direction: row; margin: 0; padding: 0; }
   .main { padding: 16px; }
   .fgrid { grid-template-columns: 1fr; }

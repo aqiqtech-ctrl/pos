@@ -266,8 +266,10 @@ async function boot() {
   $("gate").classList.add("hidden");
   $("shell").classList.remove("hidden");
   $("side-biz").textContent = A.biz?.name || "";
-  $("btn-switch").classList.toggle("hidden", shops.length < 2);
-  $("btn-switch").onclick = () => Shop.switch(db, shops, user, m.business_id);
+  for (const id of ["btn-switch-top", "btn-switch"]) { // by the store name (always in view), and under Sign out
+    $(id).classList.toggle("hidden", shops.length < 2);
+    $(id).onclick = () => Shop.switch(db, shops, user, m.business_id);
+  }
   const main = A.branches?.find((b) => b.is_main);
   $("side-user").textContent = `${user.email} · ${m.role}` + (main?.store_no ? ` · Store ${main.store_no}` : "");
   document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("hidden", !canSee(a.dataset.view)));

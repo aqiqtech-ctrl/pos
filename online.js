@@ -12,6 +12,7 @@
   document.head.insertAdjacentHTML("beforeend", `<style>
     .oc { --c:#ea580c; --t:#fff; --b:rgba(234,88,12,.16); border:2px solid var(--c) !important; border-inline-start-width:10px !important; background:var(--b) !important; margin-bottom:12px; }
     .oc.preparing { --c:#facc15; --t:#1c1206; --b:rgba(250,204,21,.22); } .oc.ready { --c:#15803d; --t:#fff; --b:rgba(34,197,94,.2); } .oc.done { --c:#2563eb; --t:#fff; --b:rgba(59,130,246,.14); }
+    [data-theme="dark"] .oc.ready { --c:#4ade80; --t:#06281a; --b:rgba(74,222,128,.24); } [data-theme="dark"] .oc.done { --c:#60a5fa; --t:#071a33; --b:rgba(96,165,250,.2); } [data-theme="dark"] .oc.new { --c:#ff8a3d; --t:#1c1206; --b:rgba(255,138,61,.24); }
     .oc .st { display:inline-block; background:var(--c); color:var(--t); border-radius:999px; padding:2px 12px; font-weight:700; }
     .oc .go { flex:1; background:var(--c); border-color:var(--c); color:var(--t); }
     .oc .where { grid-column:1/-1; background:var(--panel); border-radius:8px; padding:6px 10px; margin-top:6px; }

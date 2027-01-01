@@ -22,23 +22,31 @@
   --font: "Riyal", "Inter", "IBM Plex Sans Arabic", system-ui, sans-serif;
 }
 /* dark mode: ui.js sets data-theme on <html> */
-[data-theme="dark"] {
-  --bg: #161412;
-  --panel: #221f1c;
-  --ink: #f3efe9;
-  --muted: #aaa39a;
-  --line: #3b3631;
-  --accent: #fb8a4c;
+[data-theme="dark"] {     /* dark green glass */
+  --bg: #123528;
+  --panel: #1b4534;
+  --ink: #f1f7f2;
+  --muted: #b6cdc0;
+  --line: #3a6b55;
+  --accent: #ff9a5c;
   --accent-ink: #1c1206;
-  --accent-soft: #42281a;
-  --ok: #5cc983;
-  --warn: #f0b04f;
-  --danger: #f58a8a;
-  --pic: #2e2a26;
-  --ok-soft: #1b3525;
-  --warn-soft: #3d2e14;
-  --danger-soft: #452222;
+  --accent-soft: #4a3320;
+  --ok: #7be0a0;
+  --warn: #f5bd62;
+  --danger: #ff9d9d;
+  --pic: #1f4937;
+  --ok-soft: #1d5239;
+  --warn-soft: #463a18;
+  --danger-soft: #532a2a;
   color-scheme: dark;
+}
+@media screen {
+  [data-theme="dark"] body { background: radial-gradient(90% 70% at 15% 0%, #23684e 0%, transparent 60%), radial-gradient(80% 70% at 100% 100%, #1e5c47 0%, transparent 60%), #123528; background-attachment: fixed; }
+  [data-theme="dark"] :is(.product, .panel) { background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.16); box-shadow: inset 0 1px 0 rgba(255,255,255,.1); }
+  /* the blur is only on the few large surfaces, so the handheld stays fast */
+  [data-theme="dark"] .topbar { background: rgba(18,52,39,.82); border-color: rgba(255,255,255,.12); }
+  [data-theme="dark"] .modal { background: rgba(4,16,11,.6); }
+  [data-theme="dark"] .modal-box { background: rgba(20,58,43,.9); border: 1px solid rgba(255,255,255,.18); box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 20px 60px rgba(0,0,0,.45); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
 }
 * { box-sizing: border-box; }
 button { color: inherit; }

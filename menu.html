@@ -72,24 +72,24 @@
   .field .tel input { margin:0; border-radius:0 12px 12px 0; font-size:18px; letter-spacing:2px; min-width:0; } .rem { min-height:44px; display:flex; align-items:center; gap:10px; font-size:14px; } .rem input { width:20px; height:20px; accent-color:var(--accent); }
   .facts { margin:14px 0; padding:12px 14px; background:var(--soft); border-radius:12px; display:grid; gap:6px; } .facts div { display:flex; gap:10px; justify-content:space-between; } .facts div > :last-child { text-align:end; font-weight:600; overflow-wrap:anywhere; }
   :focus-visible { outline:3px solid #f0a37f; outline-offset:2px; }
-  /* a phone in dark mode: dark green glass. Light mode is everything above, unchanged. */
-  @media (prefers-color-scheme:dark) {
-    :root { color-scheme:dark; --bg:#143b2c; --panel:rgba(255,255,255,.08); --ink:#f3f8f4; --muted:#bdd3c6; --line:rgba(255,255,255,.2); --accent:#e6cd86 !important; --soft:rgba(255,255,255,.13) !important; --ok:#8be6ac; }
-    :root[data-shop="563632"] { --accent:#ffa56e !important; }
-    body { background:radial-gradient(90% 60% at 10% 0%,#2a7558 0%,transparent 65%),radial-gradient(90% 60% at 100% 100%,#236650 0%,transparent 65%),#143b2c; background-attachment:fixed; }
-    .main, nav button.on { color:#1b2a1f; } .item { box-shadow:inset 0 1px 0 rgba(255,255,255,.12); }
-    nav { background:rgba(24,72,54,.94); }
-    .box { background:rgba(27,78,59,.96); border:1px solid rgba(255,255,255,.2); border-bottom:0; box-shadow:inset 0 1px 0 rgba(255,255,255,.18); -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px); }
-    .sheet { background:rgba(4,20,13,.6); } .x { background:rgba(255,255,255,.12); }
-    .test, .closed.busy { background:#4b3a12; color:#ffdf9e; } .closed { background:#552525; color:#ffc9c9; } .err { color:#ffb0b0; }
-    .gone { background:#f3f8f4; color:#143b2c; } .stat.open::before { background:#6fe09a; } .stat.busy::before { background:#ffc247; }
-    .mysr-form { background:#fff; color:#1c1b19; color-scheme:light; border-radius:16px; padding:14px; margin-top:12px; }
-  }
+  /* dark look, only after the customer presses 🌒: green glass, and dark orange for the fast food */
+  :root[data-dark] { color-scheme:dark; --bg:#143b2c; --g1:#2a7558; --g2:#236650; --nav:rgba(24,72,54,.94); --sheet:rgba(27,78,59,.97); --shade:rgba(4,20,13,.6); --on:#1b2a1f;
+    --panel:rgba(255,255,255,.08); --ink:#f3f8f4; --muted:#bdd3c6; --line:rgba(255,255,255,.2); --accent:#e6cd86 !important; --soft:rgba(255,255,255,.13) !important; --ok:#8be6ac; }
+  :root[data-dark][data-shop="563632"] { --bg:#6b2a08; --g1:#a8460f; --g2:#93390a; --nav:rgba(122,49,10,.95); --sheet:rgba(118,47,10,.98); --shade:rgba(32,11,1,.62); --on:#3a1503;
+    --panel:rgba(255,255,255,.1); --ink:#fff6ec; --muted:#f3d3ba; --line:rgba(255,255,255,.24); --accent:#ffe0b8 !important; --ok:#b9f0c6; }
+  [data-dark] body { background:radial-gradient(90% 60% at 10% 0%,var(--g1) 0%,transparent 65%),radial-gradient(90% 60% at 100% 100%,var(--g2) 0%,transparent 65%),var(--bg); background-attachment:fixed; }
+  [data-dark] :is(.main, nav button.on) { color:var(--on); } [data-dark] .item { box-shadow:inset 0 1px 0 rgba(255,255,255,.12); } [data-dark] nav { background:var(--nav); }
+  [data-dark] .box { background:var(--sheet); border:1px solid rgba(255,255,255,.2); border-bottom:0; box-shadow:inset 0 1px 0 rgba(255,255,255,.18); -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px); }
+  [data-dark] .sheet { background:var(--shade); } [data-dark] .x { background:rgba(255,255,255,.12); }
+  [data-dark] .closed { background:#552525; color:#ffc9c9; } [data-dark] :is(.test, .closed.busy) { background:#4b3a12; color:#ffdf9e; } [data-dark] .err { color:#ffd0d0; }
+  [data-dark] .gone { background:#f3f8f4; color:#143b2c; } [data-dark] .stat.open::before { background:#6fe09a; } [data-dark] .stat.busy::before { background:#ffc247; }
+  [data-dark] .mysr-form { background:#fff; color:#1c1b19; color-scheme:light; border-radius:16px; padding:14px; margin-top:12px; }
+  .tools { display:flex; gap:8px; flex:none; } #dark { width:46px; padding:0; font-size:20px; line-height:1; }
 </style>
 </head>
 <body>
 <div id="test" class="test hidden"></div>
-<header><div class="wrap"><div><a class="home hidden" id="home" href="delamo.html"></a><div class="shop-top"><img class="logo hidden" id="logo" alt="" /><div><h1 id="biz">…</h1><div class="stat hidden" id="stat"></div><div class="muted" id="branch"></div></div></div></div><button class="lang" id="lang"></button></div></header>
+<header><div class="wrap"><div><a class="home hidden" id="home" href="delamo.html"></a><div class="shop-top"><img class="logo hidden" id="logo" alt="" /><div><h1 id="biz">…</h1><div class="stat hidden" id="stat"></div><div class="muted" id="branch"></div></div></div></div><div class="tools"><button class="lang hidden" id="dark" type="button">🌒</button><button class="lang" id="lang"></button></div></div></header>
 
 <main id="v-menu" class="hidden">
   <nav><div class="wrap" id="cats"></div></nav>
@@ -165,6 +165,16 @@ let branchId = params.get("b");
 // remembered in this tab, so the way back to both shops is still there after paying
 let fromDelamo = params.get("from") === "delamo";
 try { if (fromDelamo) sessionStorage.setItem("em_from", "delamo"); else fromDelamo = sessionStorage.getItem("em_from") === "delamo"; } catch {}
+
+// 🌒 beside the language: each shop remembers its own choice on this phone. Without a press the page stays light.
+const darkKey = () => "em_dark_" + (branchId || store.get("em_branch"));
+function drawDark() {
+  const on = !!store.get(darkKey()), root = document.documentElement;
+  if (on) { root.dataset.dark = ""; root.dataset.shop ||= store.get(darkKey()); } else delete root.dataset.dark;
+  $("dark").textContent = on ? "☀️" : "🌒";
+  $("dark").setAttribute("aria-label", lang === "ar" ? (on ? "الوضع الفاتح" : "الوضع الداكن") : on ? "Light mode" : "Dark mode");
+}
+$("dark").onclick = () => { if (store.get(darkKey())) store.del(darkKey()); else store.set(darkKey(), String(M.shop.store_no)); drawDark(); };
 let M = null, cat = "all", cart = [], redraw = () => {}, statusTimer;
 
 async function rpc(fn, args) {
@@ -206,6 +216,7 @@ setInterval(async () => {
 
 // ---------- language ----------
 function applyLang() {
+  drawDark();
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
   $("lang").textContent = t("other");
@@ -215,6 +226,7 @@ function applyLang() {
   $("test").classList.toggle("hidden", !M || !payKey().startsWith("pk_test_"));
   if (M) { $("biz").textContent = nm(M.business); document.title = nm(M.business);
     document.documentElement.dataset.shop = M.shop.store_no;
+    $("dark").classList.remove("hidden");
     if (M.shop.color) document.documentElement.style.setProperty("--accent", M.shop.color);
     if (M.shop.color) document.documentElement.style.setProperty("--soft", M.shop.color + "18");
     if (M.shop.logo_url) { $("logo").src = M.shop.logo_url; $("logo").onerror = () => $("logo").classList.add("hidden"); $("logo").classList.remove("hidden"); }

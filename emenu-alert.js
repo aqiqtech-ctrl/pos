@@ -37,7 +37,7 @@ const Ready = (() => {
   // The code holds only the order's long secret id. It is a link to the cashier screen, so the shop can scan it
   // there or with any phone camera. Anyone else who opens it sees only the sign-in page.
   function qr(o, l) {
-    if (typeof qrcode === "undefined" || o.status !== "paid" || o.step !== "ready") return "";
+    if (typeof qrcode === "undefined" || o.status !== "paid" || !["new", "preparing", "ready"].includes(o.step)) return ""; // from the first moment until it is handed over
     const q = qrcode(0, "M"); q.addData(`${location.origin}/?h=${o.id}`); q.make();
     return `<div class="qr"><div>${q.createSvgTag({ cellSize: 4, margin: 16, scalable: true })}</div><p>${T[l].show}</p></div>`;
   }
@@ -71,6 +71,6 @@ const Ready = (() => {
       if (o.status === "paid" && o.step === "ready") ring(o);
     },
     // the line and button under an order that isn't ready yet
-    box(o, l) { lang = l; return qr(o, l) || (o.status === "paid" && ["new", "preparing"].includes(o.step) ? `<div class="bell-box"><p class="muted">${T[l][o.delivery ? "willd" : "will"]}</p><button type="button" data-bell class="${on() ? "is-on" : ""}">${T[l][on() ? "ok" : "on"]}</button></div>` : ""); },
+    box(o, l) { lang = l; return qr(o, l) + (o.status === "paid" && ["new", "preparing"].includes(o.step) ? `<div class="bell-box"><p class="muted">${T[l][o.delivery ? "willd" : "will"]}</p><button type="button" data-bell class="${on() ? "is-on" : ""}">${T[l][on() ? "ok" : "on"]}</button></div>` : ""); },
   };
 })();

@@ -253,6 +253,11 @@ Scanned order | Commande scannée | Pedido escaneado | الطلب الممسوح
 This order was already handed over. | Cette commande a déjà été remise. | Este pedido ya se entregó. | تم تسليم هذا الطلب من قبل.
 No open online order with this code. | Aucune commande en ligne ouverte avec ce code. | No hay ningún pedido en línea abierto con este código. | لا يوجد طلب إلكتروني مفتوح بهذا الرمز.
 The camera can't be opened. Type the order number. | La caméra ne s'ouvre pas. Saisissez le numéro de commande. | No se puede abrir la cámara. Escriba el número de pedido. | تعذر فتح الكاميرا. اكتب رقم الطلب.
+Confirm status | Confirmer l'étape | Confirmar el estado | تأكيد الحالة
+Has the customer received the order? | Le client a-t-il reçu la commande ? | ¿El cliente recibió el pedido? | هل استلم العميل الطلب؟
+Yes | Oui | Sí | نعم
+No | Non | No | لا
+This order was updated on another device. | Cette commande a été mise à jour sur un autre appareil. | Este pedido se actualizó en otro dispositivo. | تم تحديث هذا الطلب من جهاز آخر.
 No online orders waiting. | Aucune commande en ligne en attente. | No hay pedidos en línea pendientes. | لا توجد طلبات أونلاين بالانتظار.
 No internet: orders can't be saved until it's back | Pas d'internet : les commandes ne peuvent pas être enregistrées avant son retour | Sin internet: los pedidos no se pueden guardar hasta que vuelva | لا يوجد إنترنت: لا يمكن حفظ الطلبات حتى يعود الاتصال
 To leave, press End session or Sign out. | Pour quitter, appuyez sur Fermer la session ou Se déconnecter. | Para salir, pulse Cerrar caja o Cerrar sesión. | للخروج، اضغط إنهاء الوردية أو تسجيل الخروج.
@@ -1092,6 +1097,11 @@ Scanned order | اسکین شدہ آرڈر
 This order was already handed over. | یہ آرڈر پہلے ہی دیا جا چکا ہے۔
 No open online order with this code. | اس کوڈ کا کوئی کھلا آن لائن آرڈر نہیں۔
 The camera can't be opened. Type the order number. | کیمرہ نہیں کھل سکا۔ آرڈر نمبر لکھیں۔
+Confirm status | حالت کی تصدیق کریں
+Has the customer received the order? | کیا گاہک کو آرڈر مل گیا؟
+Yes | ہاں
+No | نہیں
+This order was updated on another device. | یہ آرڈر دوسری ڈیوائس پر اپ ڈیٹ ہو چکا ہے۔
 No online orders waiting. | کوئی آن لائن آرڈر انتظار میں نہیں۔
 In store only | صرف دکان میں
 Tap an item to take it off the e-menu. | آن لائن مینو سے ہٹانے کے لیے آئٹم دبائیں۔

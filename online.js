@@ -16,6 +16,8 @@
     .oc .go { flex:1; background:var(--c); border-color:var(--c); color:var(--t); }
     .oc.hit { outline:4px solid var(--c); outline-offset:3px; margin:12px 4px 22px; } .oc .where { grid-column:1/-1; background:var(--panel); border-radius:8px; padding:6px 10px; margin-top:6px; }
     .oc.new .go { animation:oc-new 1s ease-in-out infinite; } .oc.preparing .go, .oc.ready .go { animation:oc-next 10s linear infinite; }
+    .oc-ask { text-align:center; --c:#a16207; } .oc-ask.ready { --c:#15803d; } .oc-ask.done { --c:#2563eb; } .oc-ask .who { font-size:20px; font-weight:700; margin:6px 0; } .oc-ask .to { color:var(--c); font-size:20px; }
+    .oc-ask > div { display:flex; gap:12px; margin-top:20px; } .oc-ask .btn { flex:1; min-height:60px; } .oc-ask [data-yes] { background:var(--c); border-color:var(--c); color:#fff; }
     @keyframes oc-new { 50% { opacity:.35; } } @keyframes oc-next { 0%,4%,8%,100% { opacity:1; } 2%,6% { opacity:.25; } }
     @media (prefers-reduced-motion:reduce) { .oc .go { animation:none !important; } }</style>`);
 
@@ -126,6 +128,24 @@
     }));
   }
 
+  // Every step is confirmed, so a second tap by mistake can't move the order on. "Yes" wakes up after a moment for the same reason.
+  const ask = document.createElement("div");
+  ask.className = "modal hidden"; ask.style.zIndex = 30;
+  document.body.appendChild(ask);
+  function confirmStep(o) {
+    const [to, word] = next(o), last = to === "done";
+    ask.innerHTML = `<div class="modal-box oc-ask ${to}" role="alertdialog" aria-modal="true" aria-labelledby="ask-t"><h2 id="ask-t">${last ? "Has the customer received the order?" : "Confirm status"}</h2>
+      <p class="who">#${esc(o.order_no)} · ${esc(o.customer_name)}</p><p><span>${label(o)}</span> <br>⬇<br><b class="to"><span>${to === "preparing" ? "Preparing" : word}</span></b></p>
+      <div><button class="btn big" type="button" data-no>No</button><button class="btn big" type="button" data-yes disabled>Yes</button></div></div>`;
+    ask.classList.remove("hidden"); ask.querySelector("[data-no]").focus();
+    return new Promise((done) => {
+      const wait = setTimeout(() => (ask.querySelector("[data-yes]").disabled = false), 700);
+      const end = (yes) => { clearTimeout(wait); ask.classList.add("hidden"); ask.innerHTML = ""; done(yes); };
+      ask.onclick = (e) => { e.stopPropagation(); if (e.target.closest("[data-yes]")) end(true); else if (e.target.closest("[data-no]")) end(false); };
+      ask.onkeydown = (e) => { if (e.key === "Escape") end(false); };
+    });
+  }
+
   function render() {
     renderState();
     const fresh = orders.filter((o) => o.fulfil_status === "new").length;
@@ -148,8 +168,10 @@
     if (html === drawn && list.childElementCount) return; // nothing changed: keep the flashing and the scroll position steady
     drawn = html; list.innerHTML = html;
     list.querySelectorAll("[data-next]").forEach((b) => (b.onclick = async () => {
+      const o = orders.find((x) => x.id === b.dataset.next), was = o.fulfil_status;
+      if (!(await confirmStep(o))) return;
+      if (orders.find((x) => x.id === o.id)?.fulfil_status !== was) { toast("This order was updated on another device.", "warn"); return render(); }
       b.disabled = true;
-      const o = orders.find((x) => x.id === b.dataset.next);
       const { error } = await db.rpc("emenu_set_status", { p_order_id: o.id, p_status: next(o)[0] });
       if (error) { toast(errText(error), "err"); b.disabled = false; }
       else if (next(o)[0] === "done") keepDone([{ ...o, fulfil_status: "done", done_at: Date.now() }, ...finished()]);

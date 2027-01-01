@@ -1331,9 +1331,7 @@ const PATTERNS_UR = [
 // =====================================================================
 const Lang = {
   cur: "en",
-  list: [["ar", "العربية"], ["ur", "اردو"], ["en", "English"]], // the choices on the screen, names only
-  // still translated, for a shop set to one of them in Business settings; shown only while it is in use
-  more: [["fr", "Français"], ["es", "Español"]],
+  list: [["ar", "العربية"], ["ur", "اردو"], ["en", "English"], ["fr", "Français"], ["es", "Español"]], // names only, no flags
   ready: ["en", "es", "fr", "ar", "ur"],
   words: null,
   locale: () => (Lang.cur === "en" ? [] : Lang.cur === "ar" ? "ar-u-ca-gregory-nu-latn" : Lang.cur === "ur" ? "ur-u-ca-gregory-nu-latn" : Lang.cur), // how dates are written
@@ -1409,7 +1407,7 @@ const Lang = {
   // the choices
   draw() {
     document.querySelectorAll(".js-langs").forEach((box) => {
-      box.innerHTML = [...Lang.list, ...Lang.more.filter(([c]) => c === Lang.cur)].map(([code, name]) => {
+      box.innerHTML = Lang.list.map(([code, name]) => {
         return `<button type="button" data-lang="${code}" lang="${code}" class="${code === Lang.cur ? "on" : ""}" aria-pressed="${code === Lang.cur}">${name}</button>`;
       }).join("");
       box.querySelectorAll("button").forEach((b) => (b.onclick = () => {

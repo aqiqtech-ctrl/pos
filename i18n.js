@@ -211,6 +211,31 @@ Closed | Fermé | Cerrado | مغلق
 Busy | Occupé | Ocupado | مشغول
 Settings | Réglages | Ajustes | الإعدادات
 Order note | Note de commande | Nota del pedido | ملاحظة الطلب
+In store only | En magasin uniquement | Solo en la tienda | في المحل فقط
+Tap an item to take it off the e-menu. | Touchez un article pour le retirer du menu en ligne. | Toque un artículo para quitarlo del menú digital. | اضغط على الصنف لإزالته من المنيو الإلكتروني.
+You can still sell it here. Tap again to put it back. | Vous pouvez encore le vendre ici. Touchez à nouveau pour le remettre. | Aún puede venderlo aquí. Toque de nuevo para devolverlo. | تقدر تبيعه هنا. اضغط مرة ثانية لإرجاعه.
+Tap again when it's back. | Touchez à nouveau quand il est de retour. | Toque de nuevo cuando vuelva. | اضغط مرة ثانية عند توفره.
+Let customers order from your menu online. It starts with the menu and prices you have now. | Laissez les clients commander en ligne. Il reprend votre menu et vos prix actuels. | Deje que los clientes pidan en línea. Empieza con su menú y precios actuales. | خلّ العملاء يطلبون من المنيو أونلاين. يبدأ بنفس المنيو والأسعار الحالية.
+Create e-menu | Créer le menu en ligne | Crear menú digital | إنشاء المنيو الإلكتروني
+E-menu created | Menu en ligne créé | Menú digital creado | تم إنشاء المنيو الإلكتروني
+Not active yet | Pas encore actif | Aún no activo | غير مفعّل بعد
+Prepare everything here. Aqiq switches it on after your payment account is connected. | Préparez tout ici. Aqiq l'active une fois votre compte de paiement connecté. | Prepare todo aquí. Aqiq lo activa cuando su cuenta de pago esté conectada. | جهّز كل شيء هنا. عقيق يفعّله بعد ربط حساب الدفع الخاص بك.
+Pick-up and delivery | Retrait et livraison | Recogida y entrega | الاستلام والتوصيل
+Hours and logo | Horaires et logo | Horario y logo | الأوقات والشعار
+Card only | Carte uniquement | Solo tarjeta | بطاقة فقط
+Free from | Gratuit dès | Gratis desde | مجاناً من
+On the e-menu | Sur le menu en ligne | En el menú digital | في المنيو الإلكتروني
+In store only: the cashier can still sell it, but it can't be ordered online. | En magasin uniquement : le caissier peut le vendre, mais pas de commande en ligne. | Solo en la tienda: el cajero puede venderlo, pero no se pide en línea. | في المحل فقط: الكاشير يقدر يبيعه، لكن ما ينطلب أونلاين.
+Pick-up from (empty = shop hours) | Retrait dès (vide = horaires du magasin) | Recogida desde (vacío = horario de la tienda) | الاستلام من (فارغ = أوقات المحل)
+Pick-up until | Retrait jusqu'à | Recogida hasta | الاستلام حتى
+Delivery from (empty = shop hours) | Livraison dès (vide = horaires du magasin) | Entrega desde (vacío = horario de la tienda) | التوصيل من (فارغ = أوقات المحل)
+Delivery until | Livraison jusqu'à | Entrega hasta | التوصيل حتى
+Delivery fee (0 = free) | Frais de livraison (0 = gratuit) | Costo de entrega (0 = gratis) | رسوم التوصيل (0 = مجاني)
+Free from this order amount (optional) | Gratuit à partir de ce montant (facultatif) | Gratis desde este importe (opcional) | مجاني من هذا المبلغ (اختياري)
+Smallest order for delivery (0 = none) | Commande minimale pour la livraison (0 = aucune) | Pedido mínimo para entrega (0 = ninguno) | أقل طلب للتوصيل (0 = بدون حد)
+Minimum | Minimum | Mínimo | الحد الأدنى
+On | Activé | Activado | مفعّل
+Off | Désactivé | Desactivado | متوقف
 No online orders waiting. | Aucune commande en ligne en attente. | No hay pedidos en línea pendientes. | لا توجد طلبات أونلاين بالانتظار.
 No internet: orders can't be saved until it's back | Pas d'internet : les commandes ne peuvent pas être enregistrées avant son retour | Sin internet: los pedidos no se pueden guardar hasta que vuelva | لا يوجد إنترنت: لا يمكن حفظ الطلبات حتى يعود الاتصال
 To leave, press End session or Sign out. | Pour quitter, appuyez sur Fermer la session ou Se déconnecter. | Para salir, pulse Cerrar caja o Cerrar sesión. | للخروج، اضغط إنهاء الوردية أو تسجيل الخروج.

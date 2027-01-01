@@ -53,9 +53,9 @@ const SHOPS = [
 ];
 const T = {
   ar: { title: "من وين تطلب اليوم؟", sub: "اختر المحل، اطلب وادفع، واستلم من الفرع أو نوصّل لك", open: "مفتوح الآن", busy: "مشغول الآن، جرّب بعد قليل", closed: "مغلق الآن", soon: "الطلب الإلكتروني قريباً", wait: "لحظة…", net: "تعذر التحقق الآن",
-    order: "اطلب الآن", browse: "تصفح المنيو", foot: "المدينة المنورة", other: "English", free: "توصيل مجاني إلى ", cart: "في سلتك: " },
+    order: "اطلب الآن", browse: "تصفح المنيو", foot: "المدينة المنورة", other: "English", free: "توصيل مجاني إلى ", deliv: "توصيل إلى ", cart: "في سلتك: " },
   en: { title: "Where are you ordering from?", sub: "Choose a shop, order and pay, then pick up or get it delivered", open: "Open now", busy: "Busy now, try again shortly", closed: "Closed now", soon: "Online ordering soon", wait: "One moment…", net: "Can't check right now",
-    order: "Order now", browse: "See the menu", foot: "Madinah, Saudi Arabia", other: "العربية", free: "Free delivery to ", cart: "In your cart: " },
+    order: "Order now", browse: "See the menu", foot: "Madinah, Saudi Arabia", other: "العربية", free: "Free delivery to ", deliv: "Delivery to ", cart: "In your cart: " },
 };
 const { SUPABASE_URL, SUPABASE_ANON_KEY } = window.POS_CONFIG;
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -74,7 +74,7 @@ function draw() {
     const n = d ? (get("em_cart_" + d.id) || []).reduce((a, l) => a + (Number(l.q) || 0), 0) : 0; // each shop has its own cart
     return `<a class="shop ${s.css} ${grey ? "closed" : ""} ${d ? "" : "soon"}" ${d ? `href="menu.html?b=${encodeURIComponent(d.id)}&from=delamo"` : ""}>
       <img src="${esc(d?.logo_url || s.logo)}" alt="" /><h2>${esc(name)}</h2><p>${esc(what)}</p><p class="state ${st}">${t[st]}</p>
-      ${d ? `<p class="meta">${esc(shopHours(d, lang))}</p>` : ""}${d?.delivery ? `<p class="meta">${t.free}${esc(lang === "ar" ? d.delivery.name_ar : d.delivery.name)}</p>` : ""}
+      ${d ? `<p class="meta">${esc(shopHours(d, lang))}</p>` : ""}${d?.delivery ? `<p class="meta">${Number(d.delivery.fee) > 0 ? t.deliv : t.free}${esc(lang === "ar" ? d.delivery.name_ar : d.delivery.name)}</p>` : ""}
       ${n ? `<span class="incart">${t.cart}${n}</span>` : ""}
       <span class="go">${st === "open" ? t.order : t.browse}</span></a>`;
   }).join("");

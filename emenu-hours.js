@@ -11,3 +11,8 @@ function shopHours(d, lang) {
     s += ar ? ` · استراحة ${day(d.break_day)} ${time(d.break_from)} ${to} ${time(d.break_to)}` : ` · ${day(d.break_day)} break ${time(d.break_from)} ${to} ${time(d.break_to)}`;
   return s;
 }
+// Pick-up or delivery hours, only when they differ from the shop's: "5:00 PM to 11:00 PM". Empty text means the shop's own hours.
+function wayHours(w, lang) {
+  if (!w?.opens_at || !w.closes_at || w.opens_at === w.closes_at) return "";
+  return shopHours({ opens_at: w.opens_at, closes_at: w.closes_at }, lang).replace(/^(يومياً من|Daily,) /, "");
+}

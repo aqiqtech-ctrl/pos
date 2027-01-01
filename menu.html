@@ -21,7 +21,10 @@
   .muted { color:var(--muted); font-size:14px; }
   .lang { border:1px solid var(--line); background:var(--panel); border-radius:10px; min-height:44px; padding:0 14px; font-weight:600; }
   .closed { background:#fde8e8; color:#8f1616; border-radius:12px; padding:12px 14px; margin:6px 0 10px; }
-  nav { position:sticky; top:0; background:var(--bg); z-index:2; }
+  /* only the products move: the shop, My orders and the categories stay on the screen, smaller after scrolling */
+  header { position:sticky; top:0; z-index:3; background:var(--bg); } [data-dark] header { background:var(--nav); }
+  nav { position:sticky; top:var(--head,0px); background:var(--bg); z-index:2; }
+  .slim header .wrap { padding-top:8px; padding-bottom:4px; gap:6px 12px; } .slim #branch { display:none; } .slim .logo { width:38px; height:38px; } .slim h1 { font-size:18px; line-height:1.2; } .slim #mine { min-height:36px; line-height:32px; } .slim .tools .lang { min-height:38px; } .slim nav .wrap { padding-top:4px; padding-bottom:8px; }
   nav .wrap { display:flex; gap:8px; overflow-x:auto; padding-top:8px; padding-bottom:10px; }
   nav button { flex:none; border:1px solid var(--line); background:var(--panel); border-radius:999px; min-height:44px; padding:0 16px; font-weight:600; }
   nav button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
@@ -77,9 +80,9 @@
   .facts { margin:14px 0; padding:12px 14px; background:var(--soft); border-radius:12px; display:grid; gap:6px; } .facts div { display:flex; gap:10px; justify-content:space-between; } .facts div > :last-child { text-align:end; font-weight:600; overflow-wrap:anywhere; }
   :focus-visible { outline:3px solid #f0a37f; outline-offset:2px; }
   /* dark look, only after the customer presses 🌒: green glass, and dark orange for the fast food */
-  :root[data-dark] { color-scheme:dark; --bg:#143b2c; --g1:#2a7558; --g2:#236650; --nav:rgba(24,72,54,.94); --sheet:rgba(27,78,59,.97); --shade:rgba(4,20,13,.6); --on:#1b2a1f;
+  :root[data-dark] { color-scheme:dark; --bg:#143b2c; --g1:#2a7558; --g2:#236650; --nav:#184836; --sheet:rgba(27,78,59,.97); --shade:rgba(4,20,13,.6); --on:#1b2a1f;
     --panel:rgba(255,255,255,.08); --ink:#f3f8f4; --muted:#bdd3c6; --line:rgba(255,255,255,.2); --accent:#e6cd86 !important; --soft:rgba(255,255,255,.13) !important; --ok:#8be6ac; }
-  :root[data-dark][data-shop="563632"] { --bg:#6b2a08; --g1:#a8460f; --g2:#93390a; --nav:rgba(122,49,10,.95); --sheet:rgba(118,47,10,.98); --shade:rgba(32,11,1,.62); --on:#3a1503;
+  :root[data-dark][data-shop="563632"] { --bg:#6b2a08; --g1:#a8460f; --g2:#93390a; --nav:#7a310a; --sheet:rgba(118,47,10,.98); --shade:rgba(32,11,1,.62); --on:#3a1503;
     --panel:rgba(255,255,255,.1); --ink:#fff6ec; --muted:#f3d3ba; --line:rgba(255,255,255,.24); --accent:#ffe0b8 !important; --ok:#b9f0c6; }
   [data-dark] body { background:radial-gradient(90% 60% at 10% 0%,var(--g1) 0%,transparent 65%),radial-gradient(90% 60% at 100% 100%,var(--g2) 0%,transparent 65%),var(--bg); background-attachment:fixed; }
   [data-dark] :is(.main, nav button.on) { color:var(--on); } [data-dark] .item { box-shadow:inset 0 1px 0 rgba(255,255,255,.12); } [data-dark] nav { background:var(--nav); }
@@ -268,7 +271,7 @@ function drawMenu() {
   const used = M.categories.filter((c) => M.products.some((p) => p.category_id === c.id));
   $("cats").innerHTML = [{ id: "all", name: t("all") }, ...used].map((c) =>
     `<button data-c="${esc(c.id)}" class="${c.id === cat ? "on" : ""}">${esc(nm(c))}</button>`).join("");
-  $("cats").querySelectorAll("button").forEach((b) => (b.onclick = () => { cat = b.dataset.c; drawMenu(); }));
+  $("cats").querySelectorAll("button").forEach((b) => (b.onclick = () => { cat = b.dataset.c; drawMenu(); scrollTo({ top: 0 }); }));
   const list = M.products.filter((p) => cat === "all" || p.category_id === cat);
   const look = ["list", "grid", "large"].includes(store.get("em_view")) ? store.get("em_view") : "list";
   $("views").innerHTML = ["list", "grid", "large"].map((v) => `<button data-v="${v}" class="${v === look ? "on" : ""}">${t(v)}</button>`).join("");
@@ -610,6 +613,13 @@ async function showOrder(orderId) {
 
 // back from another app or a locked screen: look at once
 document.addEventListener("visibilitychange", () => { const o = new URLSearchParams(location.search).get("o"); if (!document.hidden && o && !$("v-state").classList.contains("hidden")) showOrder(o); });
+
+// ---------- the part that stays ----------
+new ResizeObserver(() => document.documentElement.style.setProperty("--head", document.querySelector("header").offsetHeight + "px")).observe(document.querySelector("header"));
+addEventListener("scroll", () => { // two different points, so it never flickers between the sizes
+  const c = document.documentElement.classList;
+  const on = c.contains("slim"); if (!on && scrollY > 140) c.add("slim"); else if (on && scrollY < 20) c.remove("slim");
+}, { passive: true });
 
 // ---------- start ----------
 (async function start() {

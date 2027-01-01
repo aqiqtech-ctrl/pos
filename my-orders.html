@@ -14,6 +14,7 @@
   button, input { font:inherit; color:inherit; } button { cursor:pointer; }
   .wrap { max-width:640px; margin:0 auto; padding:0 16px 40px; }
   header { max-width:640px; margin:0 auto; padding:16px; display:flex; justify-content:space-between; align-items:center; gap:12px; }
+  header { position:sticky; top:0; z-index:3; background:var(--bg); box-shadow:0 0 0 100vmax var(--bg); clip-path:inset(0 -100vmax); } [data-dark] header { background:#1d5a43; box-shadow:0 0 0 100vmax #1d5a43; } [data-dark="563632"] header { background:#8a370b; box-shadow:0 0 0 100vmax #8a370b; }
   h1 { font-size:24px; margin:0; } h2 { font-size:19px; margin:0 0 10px; } .h { font-size:17px; margin:26px 0 10px; }
   .muted { color:var(--muted); font-size:14px; } small.muted { font-size:13px; }
   .back { display:inline-block; min-height:32px; line-height:32px; color:var(--accent); text-decoration:none; font-weight:600; font-size:14px; }

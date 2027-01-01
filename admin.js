@@ -249,7 +249,7 @@ async function boot() {
   const { data: mems, error } = await db.rpc("my_memberships");
   if (error) return gate("Something went wrong", errText(error));
   const shops = (mems || []).filter((x) => x.is_active && ROLE_VIEWS[x.role]);
-  const m = Shop.pick(shops);
+  const m = Shop.pick(shops, user);
   if (!m) {
     const inactive = (mems || []).some((x) => !x.is_active);
     return gate("No access", inactive
@@ -266,10 +266,8 @@ async function boot() {
   $("gate").classList.add("hidden");
   $("shell").classList.remove("hidden");
   $("side-biz").textContent = A.biz?.name || "";
-  if (shops.length > 1) { // reload, so nothing from the other shop stays on the screen
-    $("side-biz").innerHTML = `<select id="side-shop" aria-label="Shop">${Shop.options(shops, m.business_id)}</select>`;
-    $("side-shop").onchange = (e) => { Shop.save(e.target.value); location.reload(); };
-  }
+  $("btn-switch").classList.toggle("hidden", shops.length < 2);
+  $("btn-switch").onclick = () => Shop.switch(db, shops, user, m.business_id);
   const main = A.branches?.find((b) => b.is_main);
   $("side-user").textContent = `${user.email} · ${m.role}` + (main?.store_no ? ` · Store ${main.store_no}` : "");
   document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("hidden", !canSee(a.dataset.view)));

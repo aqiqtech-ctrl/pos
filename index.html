@@ -30,7 +30,6 @@
             <button type="button" data-mode="accountant">Accountant</button>
           </div>
         </div>
-        <label id="store-box">Store ID · رقم المتجر <input id="auth-store" inputmode="numeric" maxlength="6" placeholder="6 digits" autocomplete="off" required /></label>
         <label>Email <input type="email" id="auth-email" required autocomplete="username" autocapitalize="none" spellcheck="false" /></label>
         <label for="auth-password">Password</label>
         <div class="pw"><input type="password" id="auth-password" required minlength="6" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" />
@@ -40,9 +39,6 @@
       </form>
       <p class="muted small">
         <a href="#" id="auth-toggle">First time here? Create an account</a>
-      </p>
-      <p class="muted small" id="no-store-box">
-        <a href="#" id="no-store">I don't know my Store ID · لا أعرف رقم المتجر</a>
       </p>
       <button type="button" class="btn ghost small js-theme">🌙 Dark</button>
       <button type="button" class="btn ghost small hidden js-install">⬇ Install app</button>
@@ -118,14 +114,14 @@
   <section id="view-shift" class="view center hidden">
     <div class="card narrow">
       <h1>Start session</h1>
-      <p class="muted" id="shift-biz"></p>
+      <p class="shift-store" id="shift-biz"></p>
       <form id="shift-form">
-        <label id="shift-shop-box" class="hidden">Shop · المحل <select id="shift-shop"></select></label>
         <label>Branch <select id="shift-branch"></select></label>
         <label><span>Count the cash in the drawer now (<span class="js-cur">⃁</span>)</span> <input id="shift-cash" type="number" step="0.01" min="0" placeholder="0.00" required /></label>
         <button class="btn primary block" type="submit">Start selling</button>
       </form>
       <p class="small"><a href="admin.html" class="hidden js-admin">Management portal</a> &nbsp; <a href="#" class="js-logout">Sign out</a></p>
+      <p class="hidden" id="shift-switch-box"><button type="button" class="btn block" id="shift-switch">⇄ Switch store</button></p>
       <p class="error" id="shift-error"></p>
     </div>
   </section>

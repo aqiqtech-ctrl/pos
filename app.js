@@ -80,22 +80,11 @@ $("mode-seg").querySelectorAll("button").forEach((b) => (b.onclick = () => {
 }));
 renderMode();
 
-// The Store ID is required, except for someone who doesn't know it yet (a new owner, or staff on the
-// first day): email and password are still checked, and the shop is chosen after signing in.
-function askStore(on) {
-  $("store-box").classList.toggle("hidden", !on);
-  $("auth-store").required = on;
-  $("no-store").textContent = on ? "I don't know my Store ID · لا أعرف رقم المتجر" : "Sign in with a Store ID · الدخول برقم المتجر";
-}
-$("no-store").onclick = (e) => { e.preventDefault(); $("auth-error").textContent = ""; askStore(!$("auth-store").required); };
-
 let signUpMode = false;
 $("auth-toggle").onclick = (e) => {
   e.preventDefault();
   signUpMode = !signUpMode;
   $("mode-box").classList.toggle("hidden", signUpMode); // a new account is always the owner
-  askStore(!signUpMode);
-  $("no-store-box").classList.toggle("hidden", signUpMode);
   $("auth-title").textContent = signUpMode ? "Create account" : "Sign in";
   $("auth-submit").textContent = signUpMode ? "Create account" : "Sign in";
   $("auth-toggle").textContent = signUpMode ? "Already have an account? Sign in" : "First time here? Create an account";
@@ -125,27 +114,6 @@ const caps = (e) => {
 };
 ["keydown", "keyup", "mousedown"].forEach((k) => document.addEventListener(k, caps));
 
-// Store ID: says which store to open. The database lists only the stores this person may open.
-let typedShop = null;
-$("auth-store").value = store.get("pos_store_no") || "";
-async function openStore() {
-  typedShop = null;
-  if (!$("auth-store").required) return;
-  const no = $("auth-store").value.replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\D/g, "");
-  store.set("pos_store_no", no);
-  const { data, error } = await db.rpc("my_stores");
-  const found = (data || []).find((s) => String(s.store_no) === no);
-  if (found) {
-    typedShop = found.business_id;
-    Shop.save(found.business_id);
-    store.set("pos_branch", found.branch_id);
-    return;
-  }
-  await db.auth.signOut();
-  throw new Error(!error ? `This account has no access to store ${no}. Check the number, or ask your manager.`
-    : /could not find the function|schema cache/i.test(errText(error)) ? "Store IDs aren't set up yet. Run 11_store_ids.sql in Supabase first." : errText(error));
-}
-
 $("auth-form").onsubmit = async (e) => {
   e.preventDefault();
   $("auth-error").textContent = "";
@@ -165,7 +133,7 @@ $("auth-form").onsubmit = async (e) => {
     } else {
       const { error } = await db.auth.signInWithPassword({ email, password });
       if (error) throw error;
-      await openStore();
+      Shop.forget(); // a new sign-in starts at this person's default store
     }
     await boot();
   } catch (err) {
@@ -210,9 +178,18 @@ async function boot() {
     ? await db.from("shifts").select("*").eq("cashier_id", user.id).is("closed_at", null).order("opened_at", { ascending: false })
     : { data: [] };
   const session = (open || []).find((s) => shops.some((m) => m.business_id === s.business_id));
-  const active = (session && shops.find((m) => m.business_id === session.business_id))
-    || (typedShop && mine.find((m) => m.business_id === typedShop)) || Shop.pick(shops) || mine[0];
-  if (session && typedShop && typedShop !== session.business_id) toast(`Your session at ${active.business_name} is still open. End it before you open another store.`, "warn");
+  let active = session && shops.find((m) => m.business_id === session.business_id);
+  if (active && Shop.def(user) && Shop.def(user) !== active.business_id && !Shop.saved() && shops.some((m) => m.business_id === Shop.def(user)))
+    toast(`Your session at ${active.business_name} is still open. End it before you open another store.`, "warn");
+  if (!active && shops.length) { // several stores and no default: ask once
+    active = Shop.chosen(shops, user);
+    if (!active) {
+      const id = await Shop.ask(db, shops, user, null);
+      active = shops.find((m) => m.business_id === id);
+    }
+  }
+  active = active || mine[0];
+  Shop.save(active.business_id); // Management opens the same store
   S.member = active;
 
   // send the user to the screen they chose, if their role allows it
@@ -247,10 +224,8 @@ async function boot() {
   }
 
   $("shift-biz").textContent = S.biz.name;
-  $("shift-biz").classList.toggle("hidden", shops.length > 1);
-  $("shift-shop-box").classList.toggle("hidden", shops.length < 2);
-  $("shift-shop").innerHTML = Shop.options(shops, active.business_id);
-  $("shift-shop").onchange = (e) => { Shop.save(e.target.value); location.reload(); };
+  $("shift-switch-box").classList.toggle("hidden", shops.length < 2);
+  $("shift-switch").onclick = () => Shop.switch(db, shops, user, active.business_id);
   $("shift-branch").innerHTML = S.branches.map((b) =>
     `<option value="${b.id}" ${b.id === store.get("pos_branch") ? "selected" : ""}>${esc(b.name)}${b.store_no ? ` · ${b.store_no}` : ""}</option>`).join("");
   show("view-shift");

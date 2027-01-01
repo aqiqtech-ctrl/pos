@@ -66,19 +66,79 @@ document.addEventListener("click", (e) => {
   if (e.target.closest(".js-theme")) { e.preventDefault(); Theme.toggle(); }
 });
 
-// ---------- one person, several shops ----------
-// Remembers on this device which shop was opened last. The database decides who may open what.
+// ---------- one person, several stores ----------
+// This device remembers the store that is open. The default store is saved with the account, so it is the
+// same on every device. Both only choose what opens first: the database decides who may open what.
 const Shop = {
   key: "pos_shop",
-  pick(list) { // list: the shops this person may open here
-    let id = null;
-    try { id = localStorage.getItem(Shop.key); } catch {}
-    return list.find((m) => m.business_id === id) || list[0];
-  },
+  saved() { try { return localStorage.getItem(Shop.key); } catch { return null; } },
   save(id) { try { localStorage.setItem(Shop.key, id); } catch {} },
-  options(list, current) {
-    const safe = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-    return list.map((m) => `<option value="${safe(m.business_id)}" ${m.business_id === current ? "selected" : ""}>${safe(m.business_name)}</option>`).join("");
+  forget() { try { localStorage.removeItem(Shop.key); } catch {} },
+  def: (user) => user?.user_metadata?.default_shop || null,
+  // list: the stores this person may open here. null = several stores and nothing chosen yet.
+  chosen(list, user) {
+    if (list.length < 2) return list[0] || null;
+    return list.find((m) => m.business_id === Shop.saved()) || list.find((m) => m.business_id === Shop.def(user)) || null;
+  },
+  pick: (list, user) => Shop.chosen(list, user) || list[0],
+
+  // The list of stores. current: the store that is open now (null right after signing in, then it can't be closed).
+  async ask(db, list, user, current) {
+    const safe = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+    const ROLE = { owner: "Owner", manager: "Manager", accountant: "Accountant", supervisor: "Supervisor", cashier: "Cashier" };
+    // numbers and logos are extras: without them the list still works
+    const [nos, logos] = await Promise.all([db.rpc("my_stores"), db.from("emenu_settings").select("business_id, logo_url")]
+      .map((p) => Promise.resolve(p).then((r) => r.data || [], () => [])));
+    document.querySelector("#shop-list")?.remove();
+    const box = document.createElement("div");
+    box.id = "shop-list"; box.className = "modal";
+    let def = Shop.def(user);
+    const draw = () => {
+      box.innerHTML = `<div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="shop-title">
+        <h2 id="shop-title">${current ? "Switch store" : "Choose a store"}</h2>
+        <div class="shops">${list.map((m) => {
+          const id = m.business_id, no = nos.filter((n) => n.business_id === id).map((n) => n.store_no);
+          const logo = logos.find((l) => l.business_id === id && /^https:\/\//.test(l.logo_url || ""))?.logo_url;
+          return `<div class="shop-row${id === current ? " on" : ""}">
+            <button type="button" class="shop-go" data-go="${safe(id)}"${id === current ? ' aria-current="true"' : ""}>
+              <span class="shop-logo"><b class="shop-name">${safe([...String(m.business_name || "?")][0])}</b>${logo ? `<img src="${safe(logo)}" alt="" />` : ""}</span>
+              <span class="shop-text"><b class="shop-name">${safe(m.business_name)}</b>
+                <small><span>${ROLE[m.role] || safe(m.role)}</span>${no.length === 1 ? ` · <span class="shop-name">${no[0]}</span>` : ""}</small></span>
+              ${id === current ? '<span class="shop-now">Current</span>' : ""}</button>
+            <button type="button" class="shop-def${id === def ? " on" : ""}" data-def="${safe(id)}" aria-pressed="${id === def}">${id === def ? "★ Default" : "☆ Set as default"}</button>
+          </div>`; }).join("")}</div>
+        <p class="muted small">The default store opens by itself each time you sign in.</p>
+        <p class="error" id="shop-error" role="alert"></p>
+        ${current ? '<div class="modal-actions"><button type="button" class="btn" data-x>Close</button></div>' : ""}</div>`;
+      box.querySelectorAll("img").forEach((i) => (i.onerror = () => i.remove()));
+    };
+    draw();
+    document.body.appendChild(box);
+    box.querySelector("[data-go]").focus();
+    return new Promise((done) => {
+      const end = (id) => { box.remove(); document.removeEventListener("keydown", esc); done(id); };
+      const esc = (e) => { if (e.key === "Escape" && current) end(null); };
+      document.addEventListener("keydown", esc);
+      box.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        if (current && (e.target === box || e.target.closest("[data-x]"))) return end(null);
+        const go = e.target.closest("[data-go]"), star = e.target.closest("[data-def]");
+        if (go) return go.dataset.go === current ? end(null) : end(go.dataset.go);
+        if (!star) return;
+        const to = star.dataset.def === def ? null : star.dataset.def; // pressing it again removes it
+        star.disabled = true;
+        const { error } = await db.auth.updateUser({ data: { default_shop: to } });
+        if (!error) { def = to; user.user_metadata = { ...user.user_metadata, default_shop: to }; }
+        draw();
+        box.querySelectorAll("[data-def]").forEach((b) => { if (b.dataset.def === star.dataset.def) b.focus(); });
+        if (error) box.querySelector("#shop-error").textContent = "The default store was not saved. Check the connection and try again.";
+      });
+    });
+  },
+  // from the Switch store button: reload, so nothing from the other store stays on the screen
+  async switch(db, list, user, current) {
+    const id = await Shop.ask(db, list, user, current);
+    if (id) { Shop.save(id); location.reload(); }
   },
 };
 

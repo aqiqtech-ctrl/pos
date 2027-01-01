@@ -68,6 +68,14 @@ Your account has been deactivated. Ask the owner or manager to reactivate it. | 
 Sign out | Se déconnecter | Cerrar sesión | تسجيل الخروج
 Start session | Ouvrir la session | Abrir sesión de caja | بدء الوردية
 Shop | Magasin | Tienda | المتجر
+Switch store | Changer de magasin | Cambiar de tienda | تبديل المتجر
+⇄ Switch store | ⇄ Changer de magasin | ⇄ Cambiar de tienda | ⇄ تبديل المتجر
+Choose a store | Choisissez un magasin | Elija una tienda | اختر المتجر
+Current | Actuel | Actual | الحالي
+★ Default | ★ Par défaut | ★ Predeterminada | ★ الافتراضي
+☆ Set as default | ☆ Définir par défaut | ☆ Predeterminar | ☆ اجعله الافتراضي
+The default store opens by itself each time you sign in. | Le magasin par défaut s'ouvre tout seul à chaque connexion. | La tienda predeterminada se abre sola cada vez que inicia sesión. | يفتح المتجر الافتراضي تلقائيًا كل مرة تسجّل فيها الدخول.
+The default store was not saved. Check the connection and try again. | Le magasin par défaut n'a pas été enregistré. Vérifiez la connexion et réessayez. | La tienda predeterminada no se guardó. Compruebe la conexión e inténtelo de nuevo. | لم يُحفظ المتجر الافتراضي. تحقق من الاتصال وحاول مرة أخرى.
 Branch | Magasin | Sucursal | الفرع
 Count the cash in the drawer now ( | Comptez les espèces dans le tiroir maintenant ( | Cuente ahora el efectivo del cajón ( | احسب النقد الموجود في الدرج الآن (
 Count all the cash in the drawer now ( | Comptez toutes les espèces dans le tiroir maintenant ( | Cuente ahora todo el efectivo del cajón ( | احسب كل النقد الموجود في الدرج الآن (
@@ -936,7 +944,7 @@ const Lang = {
 
   // ---------- the page ----------
   // names typed by the shop, and printed receipts
-  SKIP: ".rcpt, #receipt, script, style, svg, textarea, datalist, .product .n, .product .ar, .size, .old-line .ar, .cat-h, #tb-biz, #tb-branch, #side-biz, #cats [data-cat]:not([data-cat=all]), #shift-biz, .js-email, .langs",
+  SKIP: ".rcpt, #receipt, script, style, svg, textarea, datalist, .product .n, .product .ar, .size, .old-line .ar, .cat-h, #tb-biz, #tb-branch, #side-biz, #cats [data-cat]:not([data-cat=all]), #shift-biz, .shop-name, .js-email, .langs",
   was: new WeakMap(), // text or element -> its English, to change language without reloading
   put(owner, k, value, set) {
     const seen = Lang.was.get(owner) || {};

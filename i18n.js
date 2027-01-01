@@ -210,6 +210,7 @@ Saturday | samedi | sábado | السبت
 Closed | Fermé | Cerrado | مغلق
 Busy | Occupé | Ocupado | مشغول
 Settings | Réglages | Ajustes | الإعدادات
+Order note | Note de commande | Nota del pedido | ملاحظة الطلب
 No online orders waiting. | Aucune commande en ligne en attente. | No hay pedidos en línea pendientes. | لا توجد طلبات أونلاين بالانتظار.
 No internet: orders can't be saved until it's back | Pas d'internet : les commandes ne peuvent pas être enregistrées avant son retour | Sin internet: los pedidos no se pueden guardar hasta que vuelva | لا يوجد إنترنت: لا يمكن حفظ الطلبات حتى يعود الاتصال
 To leave, press End session or Sign out. | Pour quitter, appuyez sur Fermer la session ou Se déconnecter. | Para salir, pulse Cerrar caja o Cerrar sesión. | للخروج، اضغط إنهاء الوردية أو تسجيل الخروج.

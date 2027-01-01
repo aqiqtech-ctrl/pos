@@ -68,6 +68,9 @@
   .stat { font-weight:600; font-size:14px; } .stat::before { content:""; display:inline-block; width:9px; height:9px; border-radius:50%; background:#8a857d; margin-inline-end:6px; }
   .stat.open::before { background:#15803d; } .stat.busy::before { background:#d97706; } .closed.busy { background:#fdf3e2; color:#8a4306; }
   .way { display:grid; gap:8px; margin:14px 0; } .way .opt { margin:0; padding:8px 14px; } .way .opt b { display:block; } .way .free { color:var(--ok); font-weight:700; }
+  .tel { display:flex; align-items:stretch; margin-top:5px; direction:ltr; } .tel b { display:grid; place-items:center; padding:0 14px; border:1px solid var(--line); border-inline-end:0; border-radius:12px 0 0 12px; background:var(--soft); color:var(--ink); font-size:18px; letter-spacing:1px; }
+  .field .tel input { margin:0; border-radius:0 12px 12px 0; font-size:18px; letter-spacing:2px; min-width:0; } .rem { min-height:44px; display:flex; align-items:center; gap:10px; font-size:14px; } .rem input { width:20px; height:20px; accent-color:var(--accent); }
+  .facts { margin:14px 0; padding:12px 14px; background:var(--soft); border-radius:12px; display:grid; gap:6px; } .facts div { display:flex; gap:10px; justify-content:space-between; } .facts div > :last-child { text-align:end; font-weight:600; overflow-wrap:anywhere; }
   :focus-visible { outline:3px solid #f0a37f; outline-offset:2px; }
 </style>
 </head>
@@ -107,7 +110,7 @@ const store = {
 };
 
 const T = {
-  ar: { badphone: "رقم الجوال غير صحيح. اكتب 10 أرقام تبدأ بـ 05", st_open: "مفتوح الآن", st_busy: "مشغول الآن", st_closed: "مغلق الآن", busy: "عندنا ضغط الآن. تقدر تجهّز سلتك وتطلب بعد قليل.", how: "كيف تستلم طلبك؟", how1: "أستلم من الفرع", how2: "توصيل إلى ", free0: "مجاناً",
+  ar: { badphone: "أكمل رقم الجوال: 8 أرقام بعد 05", badphone2: "رقم الجوال غير صحيح", rem: "تذكر اسمي ورقمي على هذا الجهاز", review: "مراجعة الطلب", confirm: "تأكيد ودفع", edit: "تعديل الطلب", recv: "الاستلام", st_open: "مفتوح الآن", st_busy: "مشغول الآن", st_closed: "مغلق الآن", busy: "عندنا ضغط الآن. تقدر تجهّز سلتك وتطلب بعد قليل.", how: "كيف تستلم طلبك؟", how1: "أستلم من الفرع", how2: "توصيل إلى ", free0: "مجاناً",
     spot: "وين مكانك في الحديقة؟", spoth: "مثال: عند البوابة الرئيسية، سيارة بيضاء", s3d: "في الطريق إليك", doned: "تم توصيل الطلب. بالعافية!", deliv: "توصيل إلى ", nolive: "الدفع غير متاح مؤقتاً. لم يتم خصم أي مبلغ. تواصل مع المحل.", gone: "نفد", goneask: "نفد من طلبك: ", goneask2: ". احذفه للمتابعة.", shops: "› كل فروع ديلامو", list: "قائمة", grid: "شبكة", large: "صور كبيرة", other_cat: "أخرى", all: "الكل", closed: "لا نستقبل الطلبات الإلكترونية الآن. يمكنك تصفح المنيو.", add: "أضف للطلب", extras: "الإضافات", free: "مجاناً",
     note: "ملاحظة (اختياري)", cart: "طلبك", view: "عرض الطلب", name: "الاسم", phone: "رقم الجوال", pay: "متابعة للدفع", total: "الإجمالي",
     vat: "ضريبة القيمة المضافة", vatin: "شامل الضريبة", pickup: "الاستلام من الفرع", payt: "الدفع", back: "رجوع", confirming: "نتأكد من الدفع…",
@@ -117,7 +120,7 @@ const T = {
     help: "وصلت عملية الدفع لكنها لم ترتبط بالطلب", help2: "لا تدفع مرة أخرى. اعرض هذا الرقم على الكاشير:", again: "طلب جديد",
     bad: "هذا المنيو غير متاح", badlink: "افتح المنيو من رابط المحل.", net: "تعذر الاتصال. تأكد من الإنترنت وحاول مرة أخرى.", void: "تم إلغاء الطلب. تواصل مع المحل.",
     test: "وضع تجريبي: لن يتم خصم أي مبلغ", empty: "لا توجد أصناف", close: "إغلاق", nopay: "تعذر تحميل نموذج الدفع. حدّث الصفحة.", kcal: "سعرة", other: "English", cur: "ر.س" },
-  en: { badphone: "Check the mobile number. It should be 10 digits starting with 05", st_open: "Open now", st_busy: "Busy now", st_closed: "Closed now", busy: "We're very busy right now. You can fill your cart and order in a little while.", how: "How do you want your order?", how1: "Pick up at the branch", how2: "Delivery to ", free0: "Free",
+  en: { badphone: "Complete the mobile number: 8 digits after 05", badphone2: "Check the mobile number", rem: "Remember my name and number on this device", review: "Review your order", confirm: "Confirm and pay", edit: "Edit order", recv: "Receive it", st_open: "Open now", st_busy: "Busy now", st_closed: "Closed now", busy: "We're very busy right now. You can fill your cart and order in a little while.", how: "How do you want your order?", how1: "Pick up at the branch", how2: "Delivery to ", free0: "Free",
     spot: "Where are you in the park?", spoth: "Example: by the main gate, white car", s3d: "On the way to you", doned: "Order delivered. Enjoy!", deliv: "Delivery to ", nolive: "Payment isn't available right now. Nothing was charged. Please contact the shop.", gone: "Sold out", goneask: "Sold out: ", goneask2: ". Remove it to continue.", shops: "‹ All Delamo shops", list: "List", grid: "Grid", large: "Large pictures", other_cat: "Other", all: "All", closed: "We're not taking online orders right now. You can still browse the menu.", add: "Add to order", extras: "Add-ons", free: "Free",
     note: "Note (optional)", cart: "Your order", view: "View order", name: "Name", phone: "Mobile number", pay: "Continue to payment", total: "Total",
     vat: "VAT", vatin: "VAT included", pickup: "Pick up at the branch", payt: "Payment", back: "Back", confirming: "Confirming your payment…",
@@ -289,9 +292,19 @@ function itemSheet(p) {
 
 // ---------- cart and checkout ----------
 $("open-cart").onclick = () => cartSheet();
+// Name and number stay on the device only if the customer ticks "Remember". Otherwise they last until the order is paid or the tab is closed.
+function savedCustomer() {
+  let now = null; try { now = JSON.parse(sessionStorage.getItem("em_now")); } catch {}
+  const kept = store.get("em_customer");
+  if (kept && !kept.remember) store.del("em_customer"); // saved by the earlier version without asking
+  return now || (kept?.remember ? kept : null);
+}
+function forgetNow() { try { sessionStorage.removeItem("em_now"); } catch {} }
+const digits = (v) => String(v || "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[^\d]/g, "");
+
 function cartSheet(error = "") {
   if (!cart.length) { closeSheet(); return drawMenu(); }
-  const c = { ...(store.get("em_customer") || {}), ...(window.typed || {}) }, s = totals();
+  const c = { ...(savedCustomer() || {}), ...(window.typed || {}) }, s = totals(), sa = M.business.currency === "SAR";
   openSheet(`${head(t("cart"))}
     ${cart.map((l, i) => `<div class="cline"><div><b>${esc(nm(l.p))}</b>${gone.has(l.p.id) ? ` <span class="gone">${t("gone")}</span>` : ""}
       ${l.addons.length ? `<div class="muted">+ ${l.addons.map((a) => esc(nm(a))).join("، ")}</div>` : ""}${l.note ? `<div class="muted">“${esc(l.note)}”</div>` : ""}
@@ -304,13 +317,25 @@ function cartSheet(error = "") {
       <label class="opt"><input type="radio" name="way" value="pickup" ${c.delivery ? "" : "checked"} /><span><b>${t("how1")}</b></span></label>
       <label class="opt"><input type="radio" name="way" value="delivery" ${c.delivery ? "checked" : ""} /><span><b>${t("how2")}${esc(nm(M.shop.delivery))}</b></span><span class="free" style="flex:none">${t("free0")}</span></label></fieldset>
       <label class="field ${c.delivery ? "" : "hidden"}" id="spot-box">${t("spot")}<input id="c-spot" maxlength="120" placeholder="${t("spoth")}" value="${esc(c.spot)}" /></label>` : `<p class="muted">${t("pickup")}</p>`}<label class="field">${t("name")}<input id="c-name" autocomplete="name" maxlength="60" required value="${esc(c.name)}" /></label>
-    <label class="field">${t("phone")}<input id="c-phone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" placeholder="05XXXXXXXX" required value="${esc(c.phone)}" /></label>
+    <label class="field">${t("phone")}${sa ? `<span class="tel"><b>05</b><input id="c-phone" type="tel" inputmode="numeric" autocomplete="tel" dir="ltr" placeholder="XXXXXXXX" required value="${esc((c.phone || "").replace(/^05/, ""))}" /></span>`
+      : `<input id="c-phone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" required value="${esc(c.phone)}" />`}</label>
+    <label class="rem"><input type="checkbox" id="c-rem" ${c.remember ? "checked" : ""} /><span>${t("rem")}</span></label>
     <label class="field">${t("note")}<textarea id="c-note" rows="2" maxlength="200">${esc(c.note)}</textarea></label>
     <div class="err" id="c-err" role="alert">${esc(error)}</div>
-    <button class="main center" id="c-go" ${M.open ? "" : "disabled"}>${t(M.open ? "pay" : "st_" + M.state)}</button></form>`);
-  const keep = () => (window.typed = { name: $("c-name").value.trim(), phone: $("c-phone").value.trim(), note: $("c-note").value.trim(),
+    <button class="main center" id="c-go" ${M.open ? "" : "disabled"}>${t(M.open ? "review" : "st_" + M.state)}</button></form>`);
+  const keep = () => (window.typed = { name: $("c-name").value.trim(), phone: sa ? "05" + digits($("c-phone").value) : $("c-phone").value.trim(), remember: $("c-rem").checked, note: $("c-note").value.trim(),
     delivery: !!$("co").querySelector("[name=way][value=delivery]:checked"), spot: $("c-spot")?.value.trim() || "" });
   $("co").oninput = () => ($("c-err").textContent = "");
+  if (sa) {
+    let before = $("c-phone").value.length;
+    $("c-phone").oninput = () => {
+      let d = digits($("c-phone").value);
+      if (d.length - before > 1) d = d.replace(/^(00)?966(?=0?5\d{8}$)/, "").replace(/^0?5(?=\d{8}$)/, ""); // the whole number was pasted or filled in by the phone
+      else if (/^05\d{8}$/.test(d)) d = d.slice(2); // typed the 05 again out of habit
+      d = d.slice(0, d.startsWith("05") ? 10 : 8);
+      $("c-phone").value = d; before = d.length;
+    };
+  }
   $("co").querySelectorAll("[name=way]").forEach((r) => (r.onchange = () => {
     $("spot-box").classList.toggle("hidden", !keep().delivery);
     if (window.typed.delivery) $("c-spot").focus();
@@ -327,12 +352,7 @@ function cartSheet(error = "") {
   $("co").onsubmit = async (e) => {
     e.preventDefault();
     const c = keep(), btn = $("c-go");
-    // Arabic keyboards type ٠١٢, so turn those into 012
-    c.phone = c.phone.replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[^\d+]/g, "");
-    if (M.business.currency === "SAR") { // a Saudi mobile is 05 and 8 more digits; a visitor's number starts with + and its country code
-      c.phone = c.phone.replace(/^(\+|00)?966(0?5\d{8})$/, "$2").replace(/^5(\d{8})$/, "05$1").replace(/^00/, "+");
-      if (!/^05\d{8}$/.test(c.phone) && !/^\+(?!966)[1-9]\d{8,14}$/.test(c.phone)) { $("c-phone").focus(); return ($("c-err").textContent = t("badphone")); }
-    }
+    if (sa ? !/^05\d{8}$/.test(c.phone) : digits(c.phone).length < 8) { $("c-phone").focus(); return ($("c-err").textContent = t(sa ? "badphone" : "badphone2")); }
     if (typeof Moyasar === "undefined") return ($("c-err").textContent = t("nopay"));
     if (c.delivery && c.spot.length < 3) { $("c-spot").focus(); return ($("c-err").textContent = t("spot")); }
     btn.disabled = true; $("c-err").textContent = "";
@@ -341,12 +361,42 @@ function cartSheet(error = "") {
       if (!M.open) return cartSheet(t(M.state === "busy" ? "busy" : "closed"));
       if (goneInCart().length) return cartSheet(goneText());
       if (!(await keysMatch())) throw new Error(t("nolive"));
+      try { sessionStorage.setItem("em_now", JSON.stringify(c)); } catch {}
+      if (c.remember) store.set("em_customer", { name: c.name, phone: c.phone, remember: true }); else store.del("em_customer");
+      reviewSheet();
+    } catch (err) { if ($("c-err")) { $("c-err").textContent = err.message; btn.disabled = false; } }
+  };
+}
+
+// The customer checks everything once more. The order is sent only after "Confirm and pay".
+function reviewSheet() {
+  const c = window.typed, s = totals();
+  openSheet(`${head(t("review"))}
+    ${cart.map((l) => `<div class="cline"><div><b>${l.qty} × ${esc(nm(l.p))}</b>
+      ${l.addons.length ? `<div class="muted">+ ${l.addons.map((a) => esc(nm(a))).join("، ")}</div>` : ""}${l.note ? `<div class="muted">“${esc(l.note)}”</div>` : ""}</div>
+      <span class="price">${money(unit(l) * l.qty)}</span></div>`).join("")}
+    <div class="facts"><div><span>${t("recv")}</span><span>${c.delivery ? t("deliv") + esc(nm(M.shop.delivery)) + "<br>" + esc(c.spot) : t("pickup")}</span></div>
+      <div><span>${t("name")}</span><span>${esc(c.name)}</span></div><div><span>${t("phone")}</span><span dir="ltr">${esc(c.phone)}</span></div>
+      ${c.note ? `<div><span>${t("note")}</span><span>${esc(c.note)}</span></div>` : ""}</div>
+    ${s.vat ? `<div class="sum muted"><span>${t("vat")} ${Number(M.business.vat_rate)}%</span><span>${money(s.vat)}</span></div>` : ""}
+    <div class="sum big"><span>${t("total")}${s.inc ? ` <small class="muted">${t("vatin")}</small>` : ""}</span><span>${money(s.total)}</span></div>
+    <div class="err" id="r-err" role="alert"></div>
+    <button class="main center" id="r-go">${t("confirm")}</button><button class="second" id="r-edit">${t("edit")}</button>`);
+  $("box").scrollTop = 0;
+  $("r-edit").onclick = () => cartSheet();
+  redraw = () => reviewSheet();
+  $("r-go").onclick = async () => {
+    const btn = $("r-go");
+    btn.disabled = true; $("r-err").textContent = "";
+    try {
+      await loadGone().catch(() => {});
+      if (!M.open) return cartSheet(t(M.state === "busy" ? "busy" : "closed"));
+      if (goneInCart().length) return cartSheet(goneText());
       const order = await rpc("emenu_order", { p_branch_id: branchId, p_delivery: c.delivery, p_spot: c.delivery ? c.spot : null, p_name: c.name, p_phone: c.phone, p_note: c.note || null,
         p_lines: cart.map((l) => ({ product_id: l.p.id, qty: l.qty, addon_ids: l.addons.map((a) => a.id), note: l.note || null })) });
-      store.set("em_customer", { name: c.name, phone: c.phone });
       store.set("em_branch", branchId);
       paySheet(order);
-    } catch (err) { if ($("c-err")) { $("c-err").textContent = err.message; btn.disabled = false; } }
+    } catch (err) { if ($("r-err")) { $("r-err").textContent = err.message; btn.disabled = false; } }
   };
 }
 
@@ -412,6 +462,7 @@ async function confirmPayment(paymentId) {
     if (r.status === "paid" && r.result === "paid") {
       branchId = r.branch_id;
       store.del("em_cart_" + branchId);
+      forgetNow();
       history.replaceState(null, "", `${location.pathname}?b=${branchId}&o=${r.order_id}`);
       return showOrder(r.order_id);
     }

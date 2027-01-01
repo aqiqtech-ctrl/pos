@@ -1,11 +1,30 @@
 // Aqiq Tech POS: online.js, online (e-menu) orders on the cashier screen.
 // Load it in index.html right after app.js. It adds its own button and window.
 (() => {
-  const NEXT = { new: ["preparing", "Accept"], preparing: ["ready", "Ready"], ready: ["done", "Picked up"] };
-  const NEXT_D = { new: ["preparing", "Accept"], preparing: ["ready", "Out for delivery"], ready: ["done", "Delivered"] }; // to the park
+  const NEXT = { new: ["preparing", "Accept"], preparing: ["ready", "Ready"], ready: ["done", "Picked up"], done: [null, "Picked up"] };
+  const NEXT_D = { new: ["preparing", "Accept"], preparing: ["ready", "Out for delivery"], ready: ["done", "Delivered"], done: [null, "Delivered"] }; // to the park
   const next = (o) => (o.order_type === "delivery" ? NEXT_D : NEXT)[o.fulfil_status];
   let shop = null; // the e-menu status: { on, state, paused, busy_until, place }
-  const LABEL = { new: "New", preparing: "Preparing", ready: "Ready" };
+  const label = (o) => o.fulfil_status === "done" ? next(o)[1] : o.fulfil_status === "ready" && o.order_type === "delivery" ? "Out for delivery" : { new: "New", preparing: "Preparing", ready: "Ready" }[o.fulfil_status];
+
+  // One color per step: orange new, yellow preparing, green ready or on the way, blue finished.
+  // A new order's button keeps flashing; the next step's button flashes every 10 seconds.
+  document.head.insertAdjacentHTML("beforeend", `<style>
+    .oc { --c:#ea580c; --t:#fff; --b:rgba(234,88,12,.16); border:2px solid var(--c) !important; border-inline-start-width:10px !important; background:var(--b) !important; margin-bottom:12px; }
+    .oc.preparing { --c:#facc15; --t:#1c1206; --b:rgba(250,204,21,.22); } .oc.ready { --c:#15803d; --t:#fff; --b:rgba(34,197,94,.2); } .oc.done { --c:#2563eb; --t:#fff; --b:rgba(59,130,246,.14); }
+    .oc .st { display:inline-block; background:var(--c); color:var(--t); border-radius:999px; padding:2px 12px; font-weight:700; }
+    .oc .go { flex:1; background:var(--c); border-color:var(--c); color:var(--t); }
+    .oc .where { grid-column:1/-1; background:var(--panel); border-radius:8px; padding:6px 10px; margin-top:6px; }
+    .oc.new .go { animation:oc-new 1s ease-in-out infinite; } .oc.preparing .go, .oc.ready .go { animation:oc-next 10s linear infinite; }
+    @keyframes oc-new { 50% { opacity:.35; } } @keyframes oc-next { 0%,4%,8%,100% { opacity:1; } 2%,6% { opacity:.25; } }
+    @media (prefers-reduced-motion:reduce) { .oc .go { animation:none !important; } }</style>`);
+
+  // Finished orders stay at the bottom of this device's list for 30 minutes.
+  const KEEP = 30 * 60000, doneKey = () => "pos_online_done_" + S.branch.id;
+  const finished = () => { try { return JSON.parse(localStorage.getItem(doneKey()) || "[]").filter((o) => Date.now() - o.done_at < KEEP); } catch { return []; } };
+  const keepDone = (list) => { try { localStorage.setItem(doneKey(), JSON.stringify(list.slice(0, 20))); } catch {} };
+
+  let drawn = "";
   let orders = [], seen = null, busy = false, failed = false;
 
   const btn = document.createElement("button");
@@ -62,25 +81,30 @@
     badge.textContent = fresh || orders.length;
     badge.classList.toggle("hidden", !orders.length);
     const list = document.getElementById("on-list");
-    list.innerHTML = orders.map((o) => `<div class="line" style="margin-bottom:10px">
+    const byNewest = (a, b) => new Date(b.created_at) - new Date(a.created_at);
+    const all = [...orders].sort(byNewest).concat(finished().filter((d) => !orders.some((o) => o.id === d.id)).sort(byNewest));
+    const html = all.map((o) => `<div class="line oc ${o.fulfil_status}">
       <span class="n">#${esc(o.order_no)} · ${esc(o.customer_name)}</span><span class="lt">${money(o.total)}</span>
-      ${o.order_type === "delivery" ? `<div style="grid-column:1/-1;background:var(--accent-soft);color:var(--accent);border-radius:8px;padding:6px 10px;margin-top:6px"><b>🚶 <span>Deliver to</span> ${esc(shop?.place || "")}</b><div dir="auto">${esc(o.delivery_spot)}</div></div>` : ""}
-      <span class="addons">${LABEL[o.fulfil_status]} · paid ${new Date(o.created_at).toLocaleTimeString(Lang.locale(), { timeZone: RZ, hour: "2-digit", minute: "2-digit" })} · <a href="tel:${esc(o.customer_phone)}">${esc(o.customer_phone)}</a></span>
+      ${o.order_type === "delivery" ? `<div class="where"><b>🚶 <span>Deliver to</span> ${esc(shop?.place || "")}</b><div dir="auto">${esc(o.delivery_spot)}</div></div>` : ""}
+      <span class="addons"><span class="st">${label(o)}</span> <span>paid</span> ${clock(o.created_at)} · <a href="tel:${esc(o.customer_phone)}">${esc(o.customer_phone)}</a></span>
       <div style="grid-column:1/-1;padding:6px 0">${(o.lines || []).map((l) => `<div><b>${Number(l.qty)} ×</b> ${esc(l.name)}${l.name_ar ? ` <span class="ar muted">${esc(l.name_ar)}</span>` : ""}
         ${l.addons.length ? `<div class="muted small">+ ${l.addons.map(esc).join(", ")}</div>` : ""}${l.note ? `<div class="small"><b>“${esc(l.note)}”</b></div>` : ""}</div>`).join("")}
-        ${o.note ? `<div class="small"><b>Order note: “${esc(o.note)}”</b></div>` : ""}</div>
+        ${o.note ? `<div class="small"><b><span>Order note</span>: “${esc(o.note)}”</b></div>` : ""}</div>
       <div style="grid-column:1/-1;display:flex;gap:8px"><button class="btn" data-print="${o.id}">Print</button>
-        <button class="btn primary" style="flex:1" data-next="${o.id}">${next(o)[1]}</button></div></div>`).join("")
+        ${o.fulfil_status === "done" ? "" : `<button class="btn go" data-next="${o.id}">${next(o)[1]}</button>`}</div></div>`).join("")
       || `<p class="muted">No online orders waiting.</p>`;
+    if (html === drawn && list.childElementCount) return; // nothing changed: keep the flashing and the scroll position steady
+    drawn = html; list.innerHTML = html;
     list.querySelectorAll("[data-next]").forEach((b) => (b.onclick = async () => {
       b.disabled = true;
       const o = orders.find((x) => x.id === b.dataset.next);
       const { error } = await db.rpc("emenu_set_status", { p_order_id: o.id, p_status: next(o)[0] });
-      if (error) toast(errText(error), "err");
+      if (error) { toast(errText(error), "err"); b.disabled = false; }
+      else if (next(o)[0] === "done") keepDone([{ ...o, fulfil_status: "done", done_at: Date.now() }, ...finished()]);
       load();
     }));
     list.querySelectorAll("[data-print]").forEach((b) => (b.onclick = () => {
-      const o = orders.find((x) => x.id === b.dataset.print);
+      const o = all.find((x) => x.id === b.dataset.print);
       printReceipt(receiptHtml({
         biz: S.biz, branch: S.branch, cashier: S.member.full_name || S.user.email,
         order: { ...o, customer: o.customer_name, delivery_spot: o.order_type === "delivery" ? [shop?.place, o.delivery_spot, o.customer_name, o.customer_phone].filter(Boolean).join(" · ") : null },

@@ -38,7 +38,7 @@
   [data-dark] body { background:radial-gradient(90% 60% at 10% 0%,var(--g1) 0%,transparent 65%),radial-gradient(90% 60% at 100% 100%,var(--g2) 0%,transparent 65%),var(--bg); background-attachment:fixed; }
   [data-dark] .main { color:var(--on); } [data-dark] .err { color:#ffd0d0; } [data-dark] .tel b { background:rgba(255,255,255,.13); }
   .tools { display:flex; gap:8px; flex:none; } #dark { width:46px; padding:0; font-size:20px; line-height:1; } .hidden { display:none !important; }
-  .again { border-color:var(--accent); color:var(--accent); margin-top:14px; }
+  .card.open { border:2px dashed #d97706; } .again { border-color:var(--accent); color:var(--accent); margin-top:14px; }
   :focus-visible { outline:3px solid #f0a37f; outline-offset:2px; }
 </style>
 </head>
@@ -56,10 +56,10 @@
 const T = {
   ar: { title: "طلباتي", other: "English", back: "› رجوع للمنيو", shops: "› كل فروع ديلامو", intro: "اكتب رقم جوالك لتشوف طلباتك وتتابعها.", phone: "رقم الجوال", next: "متابعة", bad: "أكمل رقم الجوال: 8 أرقام بعد 05",
     now: "طلبك الآن", old: "طلبات سابقة", none: "ما عندك طلبات بعد", none2: "طلباتك المدفوعة بهذا الرقم تظهر هنا.", s1: "استلمنا طلبك", s2: "قيد التحضير", s3: "جاهز للاستلام", s3d: "في الطريق إليك",
-    again: "إعادة الطلب", swap: "في سلتك أصناف أخرى. نستبدلها بهذا الطلب؟", light: "الوضع الفاتح", darkl: "الوضع الداكن", done: "تم التسليم", void: "ملغي", pickup: "استلام", delivery: "توصيل", offers: "العروض", offersOn: "أرسلوا لي عروض ", me: "مسجل بالرقم ", out: "تسجيل الخروج", outask: "تسجيل الخروج من هذا الجهاز؟ سنطلب رمزاً جديداً في الطلب القادم.", net: "تعذر الاتصال. تأكد من الإنترنت وحاول مرة أخرى.", retry: "حاول مرة أخرى", wait: "لحظة…" },
+    open: "طلب لم يكتمل", left: "لم يُرسل ولم يُدفع بعد", go: "أكمل الطلب", drop: "إلغاء وتفريغ السلة", dropask: "إلغاء هذا الطلب وتفريغ السلة؟", items: " صنف", again: "إعادة الطلب", swap: "في سلتك أصناف أخرى. نستبدلها بهذا الطلب؟", light: "الوضع الفاتح", darkl: "الوضع الداكن", done: "تم التسليم", void: "ملغي", pickup: "استلام", delivery: "توصيل", offers: "العروض", offersOn: "أرسلوا لي عروض ", me: "مسجل بالرقم ", out: "تسجيل الخروج", outask: "تسجيل الخروج من هذا الجهاز؟ سنطلب رمزاً جديداً في الطلب القادم.", net: "تعذر الاتصال. تأكد من الإنترنت وحاول مرة أخرى.", retry: "حاول مرة أخرى", wait: "لحظة…" },
   en: { title: "My orders", other: "العربية", back: "‹ Back to the menu", shops: "‹ All Delamo shops", intro: "Enter your mobile number to see and track your orders.", phone: "Mobile number", next: "Continue", bad: "Complete the mobile number: 8 digits after 05",
     now: "Your order now", old: "Earlier orders", none: "No orders yet", none2: "Paid orders with this number appear here.", s1: "Order received", s2: "Being prepared", s3: "Ready to pick up", s3d: "On the way to you",
-    again: "Re-order", swap: "Your cart has other items. Replace them with this order?", light: "Light mode", darkl: "Dark mode", done: "Completed", void: "Cancelled", pickup: "Pick-up", delivery: "Delivery", offers: "Offers", offersOn: "Send me offers from ", me: "Signed in as ", out: "Sign out", outask: "Sign out on this phone? We'll ask for a new code with your next order.", net: "Can't connect. Check your internet and try again.", retry: "Try again", wait: "One moment…" },
+    open: "Unfinished order", left: "Not sent and not paid yet", go: "Finish it", drop: "Cancel and empty the cart", dropask: "Cancel this order and empty the cart?", items: " items", again: "Re-order", swap: "Your cart has other items. Replace them with this order?", light: "Light mode", darkl: "Dark mode", done: "Completed", void: "Cancelled", pickup: "Pick-up", delivery: "Delivery", offers: "Offers", offersOn: "Send me offers from ", me: "Signed in as ", out: "Sign out", outask: "Sign out on this phone? We'll ask for a new code with your next order.", net: "Can't connect. Check your internet and try again.", retry: "Try again", wait: "One moment…" },
 };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -86,8 +86,9 @@ $("dark").onclick = () => { try { if ("dark" in document.documentElement.dataset
 function again(o) {
   const key = "em_cart_" + o.branch_id, lines = o.lines.filter((l) => l.product_id); // the delivery fee is not an item
   let old = []; try { old = JSON.parse(localStorage.getItem(key)) || []; } catch {}
-  const cart = lines.map((l) => ({ p: l.product_id, a: l.addon_ids || [], q: Number(l.qty), n: l.note || "" }));
-  if (old.length && JSON.stringify(old) !== JSON.stringify(cart) && !confirm(t("swap"))) return;
+  const cart = lines.map((l) => ({ t: l.name, r: l.name_ar, p: l.product_id, a: l.addon_ids || [], q: Number(l.qty), n: l.note || "" }));
+  const same = (c) => JSON.stringify(c.map(({ p, a, q, n }) => [p, a, q, n]));
+  if (old.length && same(old) !== same(cart) && !confirm(t("swap"))) return;
   try { localStorage.setItem(key, JSON.stringify(cart)); } catch {}
   location.href = `menu.html?b=${encodeURIComponent(o.branch_id)}${delamo ? "&from=delamo" : ""}&again=1`;
 }
@@ -130,15 +131,22 @@ function card(o, now) {
     ${!now && o.lines.some((l) => l.product_id) ? `<button class="second again" data-again="${esc(o.id)}">↻ ${t("again")}</button>` : ""}</article>`;
 }
 const see = (o) => ({ id: o.id, no: o.order_no, status: o.status, step: o.fulfil_status, delivery: o.order_type === "delivery" });
+// what is waiting in the cart of each shop on this phone
+const carts = () => D.shops.flatMap((s) => { let c = []; try { c = JSON.parse(localStorage.getItem("em_cart_" + s.branch_id)) || []; } catch {} return c.length ? [{ s, c }] : []; });
+const cartCard = ({ s, c }) => `<article class="card open"><div class="row"><div class="shop">${/^https:\/\//.test(s.logo_url || "") ? `<img src="${esc(s.logo_url)}" alt="" />` : ""}<div><b>${esc(nm(s))}</b><div class="muted">${t("left")}</div></div></div></div>
+    <p class="lines muted">${c.every((l) => l.t) ? c.map((l) => `${Number(l.q)} × ${esc((lang === "ar" && l.r) || l.t)}`).join(lang === "ar" ? "، " : ", ") : c.reduce((n, l) => n + Number(l.q), 0) + t("items")}</p>
+    <a class="main" style="margin-top:12px" href="menu.html?b=${encodeURIComponent(s.branch_id)}${delamo ? "&from=delamo" : ""}&cart=1">${t("go")}</a><button class="second" data-drop="${esc(s.branch_id)}">${t("drop")}</button></article>`;
 function draw() {
   redraw = draw;
   // an order the shop forgot to close doesn't stay "now" for ever
   const now = D.orders.filter((o) => o.status === "paid" && o.fulfil_status !== "done" && Date.now() - new Date(o.created_at) < 864e5), old = D.orders.filter((o) => !now.includes(o));
-  $("box").innerHTML = `${now.length ? `<h2 class="h">${t("now")}</h2>${now.map((o) => card(o, true)).join("")}` : ""}
+  const open = carts();
+  $("box").innerHTML = `${open.length ? `<h2 class="h">${t("open")}</h2>${open.map(cartCard).join("")}` : ""}${now.length ? `<h2 class="h">${t("now")}</h2>${now.map((o) => card(o, true)).join("")}` : ""}
     ${old.length ? `<h2 class="h">${t("old")}</h2>${old.map((o) => card(o)).join("")}` : ""}
-    ${D.orders.length ? "" : `<div class="card" style="text-align:center"><h2>${t("none")}</h2><p class="muted">${t("none2")}</p></div>`}
+    ${D.orders.length || open.length ? "" : `<div class="card" style="text-align:center"><h2>${t("none")}</h2><p class="muted">${t("none2")}</p></div>`}
     ${D.shops.length ? `<h2 class="h">${t("offers")}</h2><div class="card">${D.shops.map((s) => `<label class="rem"><input type="checkbox" data-o="${esc(s.branch_id)}" ${s.offers ? "checked" : ""} /><span>${t("offersOn")}${esc(nm(s))}</span></label>`).join("")}<div class="err" id="oe" role="alert" style="min-height:0;margin:0"></div></div>` : ""}
     <p class="muted" style="text-align:center;margin-top:26px">${t("me")}<b dir="ltr">${Login.mask(D.phone)}</b></p><button class="second" id="out">${t("out")}</button>`;
+  $("box").querySelectorAll("[data-drop]").forEach((b) => (b.onclick = () => { if (!confirm(t("dropask"))) return; try { localStorage.removeItem("em_cart_" + b.dataset.drop); sessionStorage.removeItem("em_now"); } catch {} draw(); }));
   $("box").querySelectorAll("[data-again]").forEach((b) => (b.onclick = () => again(D.orders.find((o) => o.id === b.dataset.again))));
   $("box").querySelectorAll("[data-o]").forEach((c) => (c.onchange = async () => {
     c.disabled = true; $("oe").textContent = "";
@@ -166,6 +174,7 @@ async function load() {
   wait();
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && D) load(); });
+addEventListener("pageshow", (e) => { if (e.persisted && D) draw(); }); // back from the menu
 drawTop(); load();
 </script>
 </body>

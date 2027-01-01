@@ -68,7 +68,10 @@
   .logo { width:56px; height:56px; border-radius:50%; object-fit:cover; flex:none; } .shop-top { display:flex; gap:12px; align-items:center; min-width:0; }
   .stat { font-weight:600; font-size:14px; } .stat::before { content:""; display:inline-block; width:9px; height:9px; border-radius:50%; background:#8a857d; margin-inline-end:6px; }
   .stat.open::before { background:#15803d; } .stat.busy::before { background:#d97706; } .closed.busy { background:#fdf3e2; color:#8a4306; }
-  .way.ask .opt { border-color:#d97706; border-width:2px; } .way { display:grid; gap:8px; margin:14px 0; } .way .opt { margin:0; padding:8px 14px; } .way .opt b { display:block; } .way .free { color:var(--ok); font-weight:700; }
+  .way .opt.off { border-style:dashed; cursor:not-allowed; } .way .opt.off b { opacity:.55; } .why { display:block; color:#b45309; font-weight:600; font-size:14px; } [data-dark] .why { color:#ffdf9e; }
+  .note { display:flex; align-items:center; gap:10px; flex-wrap:wrap; background:var(--soft); border:1.5px solid var(--accent); border-radius:14px; padding:10px 14px; margin:6px 0 10px; } .note > span { flex:1; min-width:170px; } .note:has(button) > span { flex:0 0 100%; } .note button { flex:1; } .note :is(a, button) { min-height:42px; display:inline-grid; place-items:center; padding:0 14px; border-radius:12px; border:1px solid var(--accent); background:none; color:var(--accent); font-weight:700; font-size:14px; text-decoration:none; } .note .y { background:var(--accent); color:#fff; } [data-dark] .note .y { color:var(--on); }
+  .drop { width:100%; min-height:46px; margin-top:10px; border:0; background:none; color:#b91c1c; font-weight:600; text-decoration:underline; } [data-dark] .drop { color:#ffd0d0; }
+  .way.ask .opt:not(.off) { border-color:#d97706; border-width:2px; } .way { display:grid; gap:8px; margin:14px 0; } .way .opt { margin:0; padding:8px 14px; } .way .opt b { display:block; } .way .free { color:var(--ok); font-weight:700; }
   .tel { display:flex; align-items:stretch; margin-top:5px; direction:ltr; } .tel b { display:grid; place-items:center; padding:0 14px; border:1px solid var(--line); border-inline-end:0; border-radius:12px 0 0 12px; background:var(--soft); color:var(--ink); font-size:18px; letter-spacing:1px; }
   .field .tel input { margin:0; border-radius:0 12px 12px 0; font-size:18px; letter-spacing:2px; min-width:0; } .rem { min-height:44px; display:flex; align-items:center; gap:10px; font-size:14px; } .rem input { width:20px; height:20px; accent-color:var(--accent); }
   .facts { margin:14px 0; padding:12px 14px; background:var(--soft); border-radius:12px; display:grid; gap:6px; } .facts div { display:flex; gap:10px; justify-content:space-between; } .facts div > :last-child { text-align:end; font-weight:600; overflow-wrap:anywhere; }
@@ -94,7 +97,7 @@
 
 <main id="v-menu" class="hidden">
   <nav><div class="wrap" id="cats"></div></nav>
-  <div class="wrap"><div id="closed" class="closed hidden"></div><div class="views" id="views"></div><div id="items"></div><div style="height:100px"></div></div>
+  <div class="wrap"><div id="closed" class="closed hidden"></div><div id="notes"></div><div class="views" id="views"></div><div id="items"></div><div style="height:100px"></div></div>
   <div class="foot hidden" id="bar"><button class="main" id="open-cart"><span id="bar-n"></span><span id="bar-t"></span></button></div>
 </main>
 <main id="v-state" class="hidden"><div class="wrap state" id="state"></div></main>
@@ -126,7 +129,7 @@ const store = {
 };
 
 const T = {
-  ar: { instore: "في المحل فقط", ponly: "استلام فقط", ponlyask: "استلام من الفرع فقط: ", ponlyask2: ". احذفه أو اختر الاستلام.", notnow: "غير متاح الآن", from: "من ", minask: "الحد الأدنى للتوصيل ", feefree: "مجاناً من ", fee: "التوصيل", badphone: "أكمل رقم الجوال: 8 أرقام بعد 05", badphone2: "رقم الجوال غير صحيح", as: "الطلب برقم ", change: "تغيير الرقم", mine: "طلباتي", less: "بعض الأصناف أو الإضافات من طلبك السابق لم تعد متاحة، راجع السلة.", none: "أصناف طلبك السابق لم تعد متاحة.", review: "مراجعة الطلب", confirm: "تأكيد ودفع", edit: "تعديل الطلب", recv: "الاستلام", st_open: "مفتوح الآن", st_busy: "مشغول الآن", st_closed: "مغلق الآن", busy: "عندنا ضغط الآن. تقدر تجهّز سلتك وتطلب بعد قليل.", pickway: "اختر أولاً: استلام من الفرع أو توصيل", nofee: "بدون رسوم توصيل", tell: "ننبهك أول ما يجهز طلبك", how: "كيف تستلم طلبك؟", how1: "أستلم من الفرع", how2: "توصيل إلى ", free0: "مجاناً",
+  ar: { instore: "في المحل فقط", ponly: "استلام فقط", ponlyask: "استلام من الفرع فقط: ", ponlyask2: ". احذفه أو اختر الاستلام.", notnow: "غير متاح الآن", from: "من ", minask: "الحد الأدنى للتوصيل ", feefree: "مجاناً من ", fee: "التوصيل", badphone: "أكمل رقم الجوال: 8 أرقام بعد 05", badphone2: "رقم الجوال غير صحيح", as: "الطلب برقم ", change: "تغيير الرقم", mine: "طلباتي", less: "بعض الأصناف أو الإضافات من طلبك السابق لم تعد متاحة، راجع السلة.", none: "أصناف طلبك السابق لم تعد متاحة.", review: "مراجعة الطلب", confirm: "تأكيد ودفع", edit: "تعديل الطلب", recv: "الاستلام", st_open: "مفتوح الآن", st_busy: "مشغول الآن", st_closed: "مغلق الآن", busy: "عندنا ضغط الآن. تقدر تجهّز سلتك وتطلب بعد قليل.", pickoff: "غير متاح حالياً: المحل أوقف الاستلام من الفرع", only: "متاح ", clear: "إلغاء الطلب وتفريغ السلة", clearask: "إلغاء هذا الطلب وتفريغ السلة؟", left: "عندك طلب لم يكتمل في السلة", go: "أكمل الطلب", drop: "إلغاء", open: "عندك طلب مفتوح ", follow: "تابعه", also: "هذا طلب جديد إضافي.", o_new: "استلمنا طلبك", o_preparing: "قيد التحضير", o_ready: "جاهز للاستلام", o_way: "في الطريق إليك", pickway: "اختر أولاً: استلام من الفرع أو توصيل", nofee: "بدون رسوم توصيل", tell: "ننبهك أول ما يجهز طلبك", how: "كيف تستلم طلبك؟", how1: "أستلم من الفرع", how2: "توصيل إلى ", free0: "مجاناً",
     spot: "حدد مكانك في ", spoth: "مثال: عند البوابة الرئيسية، سيارة بيضاء", s3d: "في الطريق إليك", doned: "تم توصيل الطلب. بالعافية!", deliv: "توصيل إلى ", nolive: "الدفع غير متاح مؤقتاً. لم يتم خصم أي مبلغ. تواصل مع المحل.", gone: "نفد", goneask: "نفد من طلبك: ", goneask2: ". احذفه للمتابعة.", shops: "› كل فروع ديلامو", list: "قائمة", grid: "شبكة", large: "صور كبيرة", other_cat: "أخرى", all: "الكل", closed: "لا نستقبل الطلبات الإلكترونية الآن. يمكنك تصفح المنيو.", add: "أضف للطلب", extras: "الإضافات", free: "مجاناً",
     note: "ملاحظة (اختياري)", cart: "طلبك", view: "عرض الطلب", name: "الاسم", phone: "رقم الجوال", pay: "متابعة للدفع", total: "الإجمالي",
     vat: "ضريبة القيمة المضافة", vatin: "شامل الضريبة", pickup: "الاستلام من الفرع", payt: "الدفع", back: "رجوع", confirming: "نتأكد من الدفع…",
@@ -136,7 +139,7 @@ const T = {
     help: "وصلت عملية الدفع لكنها لم ترتبط بالطلب", help2: "لا تدفع مرة أخرى. اعرض هذا الرقم على الكاشير:", again: "طلب جديد",
     bad: "هذا المنيو غير متاح", badlink: "افتح المنيو من رابط المحل.", net: "تعذر الاتصال. تأكد من الإنترنت وحاول مرة أخرى.", void: "تم إلغاء الطلب. تواصل مع المحل.",
     test: "وضع تجريبي: لن يتم خصم أي مبلغ", empty: "لا توجد أصناف", close: "إغلاق", nopay: "تعذر تحميل نموذج الدفع. حدّث الصفحة.", kcal: "سعرة", other: "English", cur: "ر.س" },
-  en: { instore: "In store only", ponly: "Pick-up only", ponlyask: "Pick-up only: ", ponlyask2: ". Remove it or choose pick-up.", notnow: "Not available now", from: "", minask: "Minimum for delivery ", feefree: "Free from ", fee: "Delivery", badphone: "Complete the mobile number: 8 digits after 05", badphone2: "Check the mobile number", as: "Ordering as ", change: "Change number", mine: "My orders", less: "Some items or add-ons from your earlier order are no longer available. Check your cart.", none: "The items from your earlier order are no longer available.", review: "Review your order", confirm: "Confirm and pay", edit: "Edit order", recv: "Receive it", st_open: "Open now", st_busy: "Busy now", st_closed: "Closed now", busy: "We're very busy right now. You can fill your cart and order in a little while.", pickway: "First choose: pick-up or delivery", nofee: "No delivery fee", tell: "We'll tell you when it's ready", how: "How do you want your order?", how1: "Pick up at the branch", how2: "Delivery to ", free0: "Free",
+  en: { instore: "In store only", ponly: "Pick-up only", ponlyask: "Pick-up only: ", ponlyask2: ". Remove it or choose pick-up.", notnow: "Not available now", from: "", minask: "Minimum for delivery ", feefree: "Free from ", fee: "Delivery", badphone: "Complete the mobile number: 8 digits after 05", badphone2: "Check the mobile number", as: "Ordering as ", change: "Change number", mine: "My orders", less: "Some items or add-ons from your earlier order are no longer available. Check your cart.", none: "The items from your earlier order are no longer available.", review: "Review your order", confirm: "Confirm and pay", edit: "Edit order", recv: "Receive it", st_open: "Open now", st_busy: "Busy now", st_closed: "Closed now", busy: "We're very busy right now. You can fill your cart and order in a little while.", pickoff: "Not available now: the shop has paused pick-up", only: "Available ", clear: "Cancel order and empty the cart", clearask: "Cancel this order and empty the cart?", left: "You have an unfinished order in your cart", go: "Finish it", drop: "Cancel", open: "You have an open order ", follow: "Track it", also: "This is an extra, new order.", o_new: "received", o_preparing: "being prepared", o_ready: "ready to pick up", o_way: "on its way", pickway: "First choose: pick-up or delivery", nofee: "No delivery fee", tell: "We'll tell you when it's ready", how: "How do you want your order?", how1: "Pick up at the branch", how2: "Delivery to ", free0: "Free",
     spot: "Where exactly in ", spoth: "Example: by the main gate, white car", s3d: "On the way to you", doned: "Order delivered. Enjoy!", deliv: "Delivery to ", nolive: "Payment isn't available right now. Nothing was charged. Please contact the shop.", gone: "Sold out", goneask: "Sold out: ", goneask2: ". Remove it to continue.", shops: "‹ All Delamo shops", list: "List", grid: "Grid", large: "Large pictures", other_cat: "Other", all: "All", closed: "We're not taking online orders right now. You can still browse the menu.", add: "Add to order", extras: "Add-ons", free: "Free",
     note: "Note (optional)", cart: "Your order", view: "View order", name: "Name", phone: "Mobile number", pay: "Continue to payment", total: "Total",
     vat: "VAT", vatin: "VAT included", pickup: "Pick up at the branch", payt: "Payment", back: "Back", confirming: "Confirming your payment…",
@@ -218,6 +221,7 @@ const goneText = () => t("goneask") + goneInCart().join("، ") + t("goneask2");
 setInterval(async () => {
   if (!M || document.hidden) return;
   const old = [...gone].sort().join() + M.state;
+  if (active.length) await loadActive().then(() => redraw === drawMenu && drawNotes());
   try { await loadGone(); } catch { return; }
   if (old !== [...gone].sort().join() + M.state && redraw === drawMenu) drawMenu();
 }, 20000);
@@ -259,6 +263,7 @@ function drawMenu() {
   $("closed").textContent = t(M.state === "busy" ? "busy" : "closed");
   $("closed").classList.toggle("busy", M.state === "busy");
   $("closed").classList.toggle("hidden", M.open);
+  drawNotes();
   const used = M.categories.filter((c) => M.products.some((p) => p.category_id === c.id));
   $("cats").innerHTML = [{ id: "all", name: t("all") }, ...used].map((c) =>
     `<button data-c="${esc(c.id)}" class="${c.id === cat ? "on" : ""}">${esc(nm(c))}</button>`).join("");
@@ -296,7 +301,7 @@ function drawBar() {
   $("bar-t").textContent = money(totals().total);
 }
 function saveCart() {
-  store.set("em_cart_" + branchId, cart.map((l) => ({ p: l.p.id, a: l.addons.map((a) => a.id), q: l.qty, n: l.note })));
+  store.set("em_cart_" + branchId, cart.map((l) => ({ t: l.p.name, r: l.p.name_ar, p: l.p.id, a: l.addons.map((a) => a.id), q: l.qty, n: l.note })));
 }
 function loadCart() { // rebuilt from the current menu, so prices are never old
   cart = (store.get("em_cart_" + branchId) || []).flatMap((s) => {
@@ -328,6 +333,30 @@ function itemSheet(p) {
   upd();
 }
 
+// ---------- an order that is still open ----------
+let active = [], leftover = false; // active: paid and being made. leftover: the cart was already full when the page opened
+const mineNos = () => (DELAMO.includes(M.shop.store_no) ? DELAMO : [M.shop.store_no]);
+async function loadActive() {
+  const k = Login.token(); if (!k) { active = []; return; }
+  try {
+    const d = await Login.rpc("emenu_my_orders", { p_token: k, p_store_nos: mineNos() });
+    if (!d) { active = []; return; }
+    d.orders.forEach((o) => Ready.see({ id: o.id, no: o.order_no, status: o.status, step: o.fulfil_status, delivery: o.order_type === "delivery" }, lang)); // rings here too
+    active = d.orders.filter((o) => o.status === "paid" && o.fulfil_status !== "done" && Date.now() - new Date(o.created_at) < 864e5);
+  } catch {}
+}
+const openLine = (o) => `${t("open")}<b dir="ltr">#${esc(o.order_no)}</b> · ${t("o_" + (o.fulfil_status === "ready" && o.order_type === "delivery" ? "way" : o.fulfil_status))}`;
+function drawNotes() {
+  const old = leftover && cart.length;
+  $("notes").innerHTML = active.map((o) => `<div class="note"><span>${openLine(o)}</span><a href="${esc($("mine").href)}">${t("follow")}</a></div>`).join("")
+    + (old ? `<div class="note"><span>${t("left")} (${cart.reduce((n, l) => n + l.qty, 0)})</span><button class="y" type="button" id="n-go">${t("go")}</button><button type="button" id="n-drop">${t("drop")}</button></div>` : "");
+  if (old) { $("n-go").onclick = () => cartSheet(); $("n-drop").onclick = dropCart; }
+}
+function dropCart() {
+  if (!confirm(t("clearask"))) return;
+  cart = []; leftover = false; saveCart(); window.typed = undefined; forgetNow(); closeSheet(); drawMenu();
+}
+
 // ---------- cart and checkout ----------
 $("open-cart").onclick = () => cartSheet();
 // What was typed lasts until the order is paid or the tab is closed. After the number is confirmed, name and number stay with the sign-in.
@@ -356,6 +385,12 @@ function wayProblem(delivery) {
   return itemsSum() < Number(w?.min || 0) ? t("minask") + money(w.min) : "";
 }
 
+// why this choice is grey, or "" when it can be used now
+function wayOff(k) {
+  const w = M.shop[k];
+  if (!w) return k === "pickup" ? t("pickoff") : t("notnow");
+  return w.now === false ? t("notnow") + (wayHours(w, lang) ? ` · ${t("only")}${t("from")}${wayHours(w, lang)}` : "") : "";
+}
 function wayNote(k) { // hours and minimum, under the choice
   const w = M.shop[k] || {}, n = [k === "pickup" ? t("tell") : !deliveryFee() && t("nofee"), wayHours(w, lang) && t("from") + wayHours(w, lang), Number(w.min) > 0 && t("minask") + money(w.min), Number(w.fee) > 0 && w.free_over != null && t("feefree") + money(w.free_over)].filter(Boolean);
   return n.length ? `<small class="muted">${n.join(" · ")}</small>` : "";
@@ -364,7 +399,9 @@ function wayNote(k) { // hours and minimum, under the choice
 function cartSheet(error = "") {
   if (!cart.length) { closeSheet(); return drawMenu(); }
   const c = { ...(savedCustomer() || {}), ...(window.typed || {}) }, s = totals(), sa = M.business.currency === "SAR", me = sa ? Login.get() : null;
-  if (!M.shop.delivery) c.delivery = false; else if (M.shop.pickup === null) c.delivery = true; // only one way is offered
+  if (!M.shop.delivery) c.delivery = false;
+  else if (wayOff("pickup") && !wayOff("delivery")) c.delivery = true; // the other one is grey
+  else if (wayOff("delivery") && !wayOff("pickup")) c.delivery = false;
   openSheet(`${head(t("cart"))}
     ${cart.map((l, i) => `<div class="cline"><div><b>${esc(nm(l.p))}</b>${gone.has(l.p.id) ? ` <span class="gone">${goneTag(l.p.id)}</span>` : ""}
       ${l.addons.length ? `<div class="muted">+ ${l.addons.map((a) => esc(nm(a))).join("، ")}</div>` : ""}${l.note ? `<div class="muted">“${esc(l.note)}”</div>` : ""}
@@ -373,16 +410,17 @@ function cartSheet(error = "") {
     <div style="height:12px"></div>
     ${s.vat ? `<div class="sum muted"><span>${t("vat")} ${Number(M.business.vat_rate)}%</span><span>${money(s.vat)}</span></div>` : ""}
     <div class="sum big"><span>${t("total")}${s.inc ? ` <small class="muted">${t("vatin")}</small>` : ""}</span><span>${money(s.total)}</span></div>
-    <form id="co">${M.shop.delivery && M.shop.pickup !== null ? `<fieldset class="way" style="border:0;padding:0"><legend style="padding:0 0 8px"><b>${t("how")}</b></legend>
+    <form id="co">${M.shop.delivery ? `<fieldset class="way" style="border:0;padding:0"><legend style="padding:0 0 8px"><b>${t("how")}</b></legend>
       ${[["pickup", t("how1"), ""], ["delivery", t("how2") + esc(nm(M.shop.delivery)), deliveryFee() ? money(deliveryFee()) : t("free0")]].map(([k, label, price]) => `
-      <label class="opt"><input type="radio" name="way" value="${k}" ${c.delivery === (k === "delivery") ? "checked" : ""} /><span><b>${label}</b>${wayNote(k)}</span>${price ? `<span class="free" style="flex:none">${price}</span>` : ""}</label>`).join("")}</fieldset>`
-      : `<p class="muted">${M.shop.delivery ? t("how2") + esc(nm(M.shop.delivery)) + " · " + (deliveryFee() ? money(deliveryFee()) : t("free0")) : t("pickup")}</p>`}
+      <label class="opt ${wayOff(k) ? "off" : ""}"><input type="radio" name="way" value="${k}" ${wayOff(k) ? "disabled" : c.delivery === (k === "delivery") ? "checked" : ""} /><span><b>${label}</b>${wayOff(k) ? `<small class="why">${wayOff(k)}</small>` : wayNote(k)}</span>${price ? `<span class="free" style="flex:none">${price}</span>` : ""}</label>`).join("")}</fieldset>`
+      : `<p class="muted">${t("pickup")}</p>`}
       ${M.shop.delivery ? `<label class="field ${c.delivery ? "" : "hidden"}" id="spot-box">${t("spot")}${esc(nm(M.shop.delivery))}${lang === "ar" ? "" : "?"}<input id="c-spot" maxlength="120" placeholder="${t("spoth")}" value="${esc(c.spot)}" /></label>` : ""}<label class="field">${t("name")}<input id="c-name" autocomplete="name" maxlength="60" required value="${esc(c.name)}" /></label>
     ${me ? `<div class="who"><span>${t("as")}<b dir="ltr">${Login.mask(me.phone)}</b></span><button type="button" id="c-change">${t("change")}</button></div>` : `<label class="field">${t("phone")}${sa ? `<span class="tel"><b>05</b><input id="c-phone" type="tel" inputmode="numeric" autocomplete="tel" dir="ltr" placeholder="XXXXXXXX" required value="${esc((c.phone || "").replace(/^05/, ""))}" /></span>`
       : `<input id="c-phone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" required value="${esc(c.phone)}" />`}</label>`}
     <label class="field">${t("note")}<textarea id="c-note" rows="2" maxlength="200">${esc(c.note)}</textarea></label>
     <div class="err" id="c-err" role="alert">${esc(error)}</div>
-    <button class="main center" id="c-go" ${M.open ? "" : "disabled"}>${t(M.open ? "review" : "st_" + M.state)}</button></form>`);
+    <button class="main center" id="c-go" ${M.open ? "" : "disabled"}>${t(M.open ? "review" : "st_" + M.state)}</button></form><button class="drop" type="button" id="c-drop">${t("clear")}</button>`);
+  leftover = false; $("c-drop").onclick = dropCart;
   const keep = () => (window.typed = { name: $("c-name").value.trim(), phone: me ? me.phone : sa ? "05" + digits($("c-phone").value) : $("c-phone").value.trim(), note: $("c-note").value.trim(),
     delivery: $("co").querySelector("[name=way]") ? { pickup: false, delivery: true }[$("co").querySelector("[name=way]:checked")?.value] : !!M.shop.delivery, // undefined: not chosen yet
     spot: $("c-spot")?.value.trim() || "" });
@@ -440,7 +478,7 @@ function codeSheet() {
 // The customer checks everything once more. The order is sent only after "Confirm and pay".
 function reviewSheet() {
   const c = window.typed, fee = c.delivery ? deliveryFee() : 0, s = totals(fee);
-  openSheet(`${head(t("review"))}
+  openSheet(`${head(t("review"))}${active.map((o) => `<div class="note"><span>${openLine(o)}<br>${t("also")}</span></div>`).join("")}
     ${cart.map((l) => `<div class="cline"><div><b>${l.qty} × ${esc(nm(l.p))}</b>
       ${l.addons.length ? `<div class="muted">+ ${l.addons.map((a) => esc(nm(a))).join("، ")}</div>` : ""}${l.note ? `<div class="muted">“${esc(l.note)}”</div>` : ""}</div>
       <span class="price">${money(unit(l) * l.qty)}</span></div>`).join("")}
@@ -585,7 +623,9 @@ document.addEventListener("visibilitychange", () => { const o = new URLSearchPar
   }
   if (!branchId) { $("biz").textContent = ""; return drawState(() => `<h2>${t("bad")}</h2><p class="muted">${t("badlink")}</p>`); }
   try {
-    await loadMenu(); drawMenu();
+    await loadMenu(); leftover = cart.length > 0 && !params.get("again") && !params.get("cart"); drawMenu();
+    loadActive().then(() => active.length && redraw === drawMenu && drawNotes());
+    if (params.get("cart")) { params.delete("cart"); history.replaceState(null, "", `${location.pathname}?${params}`); if (cart.length) cartSheet(); } // "Finish it" in My orders
     if (params.get("again")) { // "Re-order" in My orders. Pick-up or delivery is chosen again each time.
       try { const n = JSON.parse(sessionStorage.getItem("em_now")); if (n) { delete n.delivery; sessionStorage.setItem("em_now", JSON.stringify(n)); } } catch {}
       params.delete("again"); history.replaceState(null, "", `${location.pathname}?${params}`); // a refresh doesn't open it again

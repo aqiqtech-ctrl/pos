@@ -32,11 +32,18 @@
   .field .tel input { margin:0; border-radius:0 12px 12px 0; letter-spacing:2px; min-width:0; }
   .rem { min-height:48px; display:flex; align-items:center; gap:12px; } .rem input { width:22px; height:22px; accent-color:var(--accent); flex:none; }
   .err { color:#b91c1c; min-height:22px; margin:8px 0; }
+  /* the same dark look as the shop the customer came from, only after pressing 🌒 */
+  :root[data-dark] { color-scheme:dark; --bg:#143b2c; --g1:#2a7558; --g2:#236650; --panel:rgba(255,255,255,.08); --ink:#f3f8f4; --muted:#bdd3c6; --line:rgba(255,255,255,.2); --accent:#e6cd86; --on:#1b2a1f; --ok:#8be6ac; }
+  :root[data-dark="563632"] { --bg:#6b2a08; --g1:#a8460f; --g2:#93390a; --panel:rgba(255,255,255,.1); --ink:#fff6ec; --muted:#f3d3ba; --line:rgba(255,255,255,.24); --accent:#ffe0b8; --on:#3a1503; --ok:#b9f0c6; }
+  [data-dark] body { background:radial-gradient(90% 60% at 10% 0%,var(--g1) 0%,transparent 65%),radial-gradient(90% 60% at 100% 100%,var(--g2) 0%,transparent 65%),var(--bg); background-attachment:fixed; }
+  [data-dark] .main { color:var(--on); } [data-dark] .err { color:#ffd0d0; } [data-dark] .tel b { background:rgba(255,255,255,.13); }
+  .tools { display:flex; gap:8px; flex:none; } #dark { width:46px; padding:0; font-size:20px; line-height:1; } .hidden { display:none !important; }
+  .again { border-color:var(--accent); color:var(--accent); margin-top:14px; }
   :focus-visible { outline:3px solid #f0a37f; outline-offset:2px; }
 </style>
 </head>
 <body>
-<header><div><a class="back" id="back"></a><h1 id="title"></h1></div><button class="lang" id="lang" type="button"></button></header>
+<header><div><a class="back" id="back"></a><h1 id="title"></h1></div><div class="tools"><button class="lang hidden" id="dark" type="button">🌒</button><button class="lang" id="lang" type="button"></button></div></header>
 <main class="wrap" id="box"></main>
 
 <script src="config.js"></script>
@@ -48,10 +55,10 @@
 const T = {
   ar: { title: "طلباتي", other: "English", back: "› رجوع للمنيو", shops: "› كل فروع ديلامو", intro: "اكتب رقم جوالك لتشوف طلباتك وتتابعها.", phone: "رقم الجوال", next: "متابعة", bad: "أكمل رقم الجوال: 8 أرقام بعد 05",
     now: "طلبك الآن", old: "طلبات سابقة", none: "ما عندك طلبات بعد", none2: "طلباتك المدفوعة بهذا الرقم تظهر هنا.", s1: "استلمنا طلبك", s2: "قيد التحضير", s3: "جاهز للاستلام", s3d: "في الطريق إليك",
-    done: "تم التسليم", void: "ملغي", pickup: "استلام", delivery: "توصيل", offers: "العروض", offersOn: "أرسلوا لي عروض ", me: "مسجل بالرقم ", out: "تسجيل الخروج", outask: "تسجيل الخروج من هذا الجهاز؟ سنطلب رمزاً جديداً في الطلب القادم.", net: "تعذر الاتصال. تأكد من الإنترنت وحاول مرة أخرى.", retry: "حاول مرة أخرى", wait: "لحظة…" },
+    again: "اطلب نفس الطلب", swap: "في سلتك أصناف أخرى. نستبدلها بهذا الطلب؟", light: "الوضع الفاتح", darkl: "الوضع الداكن", done: "تم التسليم", void: "ملغي", pickup: "استلام", delivery: "توصيل", offers: "العروض", offersOn: "أرسلوا لي عروض ", me: "مسجل بالرقم ", out: "تسجيل الخروج", outask: "تسجيل الخروج من هذا الجهاز؟ سنطلب رمزاً جديداً في الطلب القادم.", net: "تعذر الاتصال. تأكد من الإنترنت وحاول مرة أخرى.", retry: "حاول مرة أخرى", wait: "لحظة…" },
   en: { title: "My orders", other: "العربية", back: "‹ Back to the menu", shops: "‹ All Delamo shops", intro: "Enter your mobile number to see and track your orders.", phone: "Mobile number", next: "Continue", bad: "Complete the mobile number: 8 digits after 05",
     now: "Your order now", old: "Earlier orders", none: "No orders yet", none2: "Paid orders with this number appear here.", s1: "Order received", s2: "Being prepared", s3: "Ready to pick up", s3d: "On the way to you",
-    done: "Completed", void: "Cancelled", pickup: "Pick-up", delivery: "Delivery", offers: "Offers", offersOn: "Send me offers from ", me: "Signed in as ", out: "Sign out", outask: "Sign out on this phone? We'll ask for a new code with your next order.", net: "Can't connect. Check your internet and try again.", retry: "Try again", wait: "One moment…" },
+    again: "Order this again", swap: "Your cart has other items. Replace them with this order?", light: "Light mode", darkl: "Dark mode", done: "Completed", void: "Cancelled", pickup: "Pick-up", delivery: "Delivery", offers: "Offers", offersOn: "Send me offers from ", me: "Signed in as ", out: "Sign out", outask: "Sign out on this phone? We'll ask for a new code with your next order.", net: "Can't connect. Check your internet and try again.", retry: "Try again", wait: "One moment…" },
 };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -63,7 +70,29 @@ let lang = "ar"; try { if (JSON.parse(localStorage.getItem("em_lang")) === "en")
 const t = (k) => T[lang][k], nm = (o) => (lang === "ar" ? o.name_ar || o.name : o.name);
 let D = null, redraw = () => {}, timer;
 
+// 🌒 is the same choice as in the shop's menu. Coming from the page of all shops, this page stays light like that one.
+const darkKey = "em_dark_" + from;
+const shopNo = () => (/^\d{6}$/.test(q.get("n") || "") ? q.get("n") : String(D?.shops.find((s) => s.branch_id === from)?.store_no || "0"));
+function drawDark() {
+  let on = null; try { on = from && JSON.parse(localStorage.getItem(darkKey)); } catch {}
+  if (on) document.documentElement.dataset.dark = on; else delete document.documentElement.dataset.dark;
+  $("dark").classList.toggle("hidden", !from);
+  $("dark").textContent = on ? "☀️" : "🌒"; $("dark").setAttribute("aria-label", t(on ? "light" : "darkl"));
+}
+$("dark").onclick = () => { try { if ("dark" in document.documentElement.dataset) localStorage.removeItem(darkKey); else localStorage.setItem(darkKey, JSON.stringify(shopNo())); } catch {} drawDark(); };
+
+// The same items go into the cart of that shop. The menu then checks them against today's prices and what is available.
+function again(o) {
+  const key = "em_cart_" + o.branch_id, lines = o.lines.filter((l) => l.product_id); // the delivery fee is not an item
+  let old = []; try { old = JSON.parse(localStorage.getItem(key)) || []; } catch {}
+  const cart = lines.map((l) => ({ p: l.product_id, a: l.addon_ids || [], q: Number(l.qty), n: l.note || "" }));
+  if (old.length && JSON.stringify(old) !== JSON.stringify(cart) && !confirm(t("swap"))) return;
+  try { localStorage.setItem(key, JSON.stringify(cart)); } catch {}
+  location.href = `menu.html?b=${encodeURIComponent(o.branch_id)}${delamo ? "&from=delamo" : ""}&again=1`;
+}
+
 function drawTop() {
+  drawDark();
   document.documentElement.lang = lang; document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
   document.title = $("title").textContent = t("title"); $("lang").textContent = t("other");
   $("back").textContent = from ? t("back") : t("shops");
@@ -96,7 +125,8 @@ function card(o, now) {
       <div style="text-align:end"><div class="${now ? "no" : ""}" dir="ltr"><b>#${esc(o.order_no)}</b></div><div>${money(o)}</div></div></div>
     <p class="lines muted">${o.lines.map((l) => `${Number(l.qty)} × ${esc(nm(l))}`).join(lang === "ar" ? "، " : ", ")}</p>
     ${now ? `<div class="steps">${["s1", "s2", o.order_type === "delivery" ? "s3d" : "s3"].map((k, i) => `<div class="${i < step ? "on" : ""}">${t(k)}</div>`).join("")}</div>`
-      : `<div class="muted">${t(o.status === "void" ? "void" : "done")} · ${t(o.order_type === "delivery" ? "delivery" : "pickup")}</div>`}</article>`;
+      : `<div class="muted">${t(o.status === "void" ? "void" : "done")} · ${t(o.order_type === "delivery" ? "delivery" : "pickup")}</div>`}
+    ${!now && o.lines.some((l) => l.product_id) ? `<button class="second again" data-again="${esc(o.id)}">↻ ${t("again")}</button>` : ""}</article>`;
 }
 function draw() {
   redraw = draw;
@@ -107,6 +137,7 @@ function draw() {
     ${D.orders.length ? "" : `<div class="card" style="text-align:center"><h2>${t("none")}</h2><p class="muted">${t("none2")}</p></div>`}
     ${D.shops.length ? `<h2 class="h">${t("offers")}</h2><div class="card">${D.shops.map((s) => `<label class="rem"><input type="checkbox" data-o="${esc(s.branch_id)}" ${s.offers ? "checked" : ""} /><span>${t("offersOn")}${esc(nm(s))}</span></label>`).join("")}<div class="err" id="oe" role="alert" style="min-height:0;margin:0"></div></div>` : ""}
     <p class="muted" style="text-align:center;margin-top:26px">${t("me")}<b dir="ltr">${Login.mask(D.phone)}</b></p><button class="second" id="out">${t("out")}</button>`;
+  $("box").querySelectorAll("[data-again]").forEach((b) => (b.onclick = () => again(D.orders.find((o) => o.id === b.dataset.again))));
   $("box").querySelectorAll("[data-o]").forEach((c) => (c.onchange = async () => {
     c.disabled = true; $("oe").textContent = "";
     try { await Login.rpc("emenu_set_offers", { p_token: Login.token(), p_branch_id: c.dataset.o, p_on: c.checked }); D.shops.find((s) => s.branch_id === c.dataset.o).offers = c.checked; }

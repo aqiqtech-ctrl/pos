@@ -368,14 +368,11 @@ a.btn { text-decoration: none; display: inline-block; }
 #rf-pin { text-align: center; font-size: 24px; letter-spacing: 8px; }
 
 /* ---------- languages ---------- */
-.langs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
-.langs button { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 9px 2px; font: inherit; font-size: 13px; line-height: 1.2; color: var(--ink); background: none; border: 1.5px solid transparent; border-radius: 10px; cursor: pointer; }
+.langs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.langs button { flex: 1; min-height: 46px; padding: 8px 10px; font: inherit; font-size: 15px; color: var(--ink); background: none; border: 1.5px solid var(--line); border-radius: 10px; cursor: pointer; }
 .langs button.on { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
 .langs button:focus-visible { outline: 2px solid var(--accent); }
-#m-lang .langs { margin: 0; padding: 0; border: 0; } #m-lang .langs button { padding: 14px 2px; }
-.langs button[disabled] { cursor: default; }
-.langs button[disabled] img { opacity: .5; }
-.langs img { border-radius: 4px; box-shadow: 0 0 0 1px rgba(0,0,0,.14); }
+#m-lang .langs { margin: 0; padding: 0; border: 0; }
 /* Arabic helper texts of the English screens: not needed once the page itself is translated */
 html:not(:lang(en)) :is(#view-nolink, .policy) [dir=rtl], html:not(:lang(en)) .reasons br, html:not(:lang(en)) .reasons .ar { display: none; }
 /* Arabic: same layout, but each sentence reads from the right so its full stop lands in the right place */

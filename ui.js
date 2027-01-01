@@ -35,7 +35,7 @@ const Profile = {
     return !current || list.some(([z]) => z === current) ? list : [[current, current], ...list];
   },
   zoneOf: (currency) => COUNTRIES.find(([c]) => c === currency)?.[2],
-  // after signing in: the shop's time zone, and its language unless this person tapped a flag on this device
+  // after signing in: the shop's time zone, and its language unless this person chose one on this device
   use(biz) {
     RZ = biz.time_zone || "Asia/Riyadh";
     let pick = null;

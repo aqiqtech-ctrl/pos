@@ -14,7 +14,7 @@
     .oc.preparing { --c:#facc15; --t:#1c1206; --b:rgba(250,204,21,.22); } .oc.ready { --c:#15803d; --t:#fff; --b:rgba(34,197,94,.2); } .oc.done { --c:#2563eb; --t:#fff; --b:rgba(59,130,246,.14); }
     .oc .st { display:inline-block; background:var(--c); color:var(--t); border-radius:999px; padding:2px 12px; font-weight:700; }
     .oc .go { flex:1; background:var(--c); border-color:var(--c); color:var(--t); }
-    .oc.hit { outline:4px solid var(--c); outline-offset:3px; margin-bottom:22px; } .oc .where { grid-column:1/-1; background:var(--panel); border-radius:8px; padding:6px 10px; margin-top:6px; }
+    .oc.hit { outline:4px solid var(--c); outline-offset:3px; margin:12px 4px 22px; } .oc .where { grid-column:1/-1; background:var(--panel); border-radius:8px; padding:6px 10px; margin-top:6px; }
     .oc.new .go { animation:oc-new 1s ease-in-out infinite; } .oc.preparing .go, .oc.ready .go { animation:oc-next 10s linear infinite; }
     @keyframes oc-new { 50% { opacity:.35; } } @keyframes oc-next { 0%,4%,8%,100% { opacity:1; } 2%,6% { opacity:.25; } }
     @media (prefers-reduced-motion:reduce) { .oc .go { animation:none !important; } }</style>`);
@@ -127,7 +127,7 @@
     const byNewest = (a, b) => new Date(b.created_at) - new Date(a.created_at);
     const all = [...orders].sort(byNewest).concat(finished().filter((d) => !orders.some((o) => o.id === d.id)).sort(byNewest));
     if (hit) all.sort((a, b) => (b.id === hit) - (a.id === hit));
-    const html = all.map((o) => `${o.id === hit ? `<div class="sub-h">Scanned order</div>` : ""}<div class="line oc ${o.fulfil_status}${o.id === hit ? " hit" : ""}">
+    const html = all.map((o) => `${o.id === hit ? `<div style="font-weight:700">Scanned order</div>` : ""}<div class="line oc ${o.fulfil_status}${o.id === hit ? " hit" : ""}">
       <span class="n">#${esc(o.order_no)} · ${esc(o.customer_name)}</span><span class="lt">${money(o.total)}</span>
       ${o.order_type === "delivery" ? `<div class="where"><b>🚶 <span>Deliver to</span> ${esc(shop?.place || "")}</b><div dir="auto">${esc(o.delivery_spot)}</div></div>` : ""}
       <span class="addons"><span class="st">${label(o)}</span> <span>paid</span> ${clock(o.created_at)} · <a href="tel:${esc(o.customer_phone)}">${esc(o.customer_phone)}</a></span>

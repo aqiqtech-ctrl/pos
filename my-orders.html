@@ -49,16 +49,17 @@
 <script src="config.js"></script>
 <script src="ui.js"></script>
 <script src="emenu-login.js"></script>
+<script src="emenu-alert.js"></script>
 <script>
 // Aqiq Tech POS: my-orders.html, the signed-in customer's orders.
 // ?s=577420,563632 are the shops to show. &b= is the menu the customer came from.
 const T = {
   ar: { title: "طلباتي", other: "English", back: "› رجوع للمنيو", shops: "› كل فروع ديلامو", intro: "اكتب رقم جوالك لتشوف طلباتك وتتابعها.", phone: "رقم الجوال", next: "متابعة", bad: "أكمل رقم الجوال: 8 أرقام بعد 05",
     now: "طلبك الآن", old: "طلبات سابقة", none: "ما عندك طلبات بعد", none2: "طلباتك المدفوعة بهذا الرقم تظهر هنا.", s1: "استلمنا طلبك", s2: "قيد التحضير", s3: "جاهز للاستلام", s3d: "في الطريق إليك",
-    again: "اطلب نفس الطلب", swap: "في سلتك أصناف أخرى. نستبدلها بهذا الطلب؟", light: "الوضع الفاتح", darkl: "الوضع الداكن", done: "تم التسليم", void: "ملغي", pickup: "استلام", delivery: "توصيل", offers: "العروض", offersOn: "أرسلوا لي عروض ", me: "مسجل بالرقم ", out: "تسجيل الخروج", outask: "تسجيل الخروج من هذا الجهاز؟ سنطلب رمزاً جديداً في الطلب القادم.", net: "تعذر الاتصال. تأكد من الإنترنت وحاول مرة أخرى.", retry: "حاول مرة أخرى", wait: "لحظة…" },
+    again: "إعادة الطلب", swap: "في سلتك أصناف أخرى. نستبدلها بهذا الطلب؟", light: "الوضع الفاتح", darkl: "الوضع الداكن", done: "تم التسليم", void: "ملغي", pickup: "استلام", delivery: "توصيل", offers: "العروض", offersOn: "أرسلوا لي عروض ", me: "مسجل بالرقم ", out: "تسجيل الخروج", outask: "تسجيل الخروج من هذا الجهاز؟ سنطلب رمزاً جديداً في الطلب القادم.", net: "تعذر الاتصال. تأكد من الإنترنت وحاول مرة أخرى.", retry: "حاول مرة أخرى", wait: "لحظة…" },
   en: { title: "My orders", other: "العربية", back: "‹ Back to the menu", shops: "‹ All Delamo shops", intro: "Enter your mobile number to see and track your orders.", phone: "Mobile number", next: "Continue", bad: "Complete the mobile number: 8 digits after 05",
     now: "Your order now", old: "Earlier orders", none: "No orders yet", none2: "Paid orders with this number appear here.", s1: "Order received", s2: "Being prepared", s3: "Ready to pick up", s3d: "On the way to you",
-    again: "Order this again", swap: "Your cart has other items. Replace them with this order?", light: "Light mode", darkl: "Dark mode", done: "Completed", void: "Cancelled", pickup: "Pick-up", delivery: "Delivery", offers: "Offers", offersOn: "Send me offers from ", me: "Signed in as ", out: "Sign out", outask: "Sign out on this phone? We'll ask for a new code with your next order.", net: "Can't connect. Check your internet and try again.", retry: "Try again", wait: "One moment…" },
+    again: "Re-order", swap: "Your cart has other items. Replace them with this order?", light: "Light mode", darkl: "Dark mode", done: "Completed", void: "Cancelled", pickup: "Pick-up", delivery: "Delivery", offers: "Offers", offersOn: "Send me offers from ", me: "Signed in as ", out: "Sign out", outask: "Sign out on this phone? We'll ask for a new code with your next order.", net: "Can't connect. Check your internet and try again.", retry: "Try again", wait: "One moment…" },
 };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -124,10 +125,11 @@ function card(o, now) {
       <div class="muted">${new Date(o.created_at).toLocaleString(lang === "ar" ? "ar-u-ca-gregory-nu-latn" : "en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Riyadh" })}</div></div></div>
       <div style="text-align:end"><div class="${now ? "no" : ""}" dir="ltr"><b>#${esc(o.order_no)}</b></div><div>${money(o)}</div></div></div>
     <p class="lines muted">${o.lines.map((l) => `${Number(l.qty)} × ${esc(nm(l))}`).join(lang === "ar" ? "، " : ", ")}</p>
-    ${now ? `<div class="steps">${["s1", "s2", o.order_type === "delivery" ? "s3d" : "s3"].map((k, i) => `<div class="${i < step ? "on" : ""}">${t(k)}</div>`).join("")}</div>`
+    ${now ? `<div class="steps">${["s1", "s2", o.order_type === "delivery" ? "s3d" : "s3"].map((k, i) => `<div class="${i < step ? "on" : ""}">${t(k)}</div>`).join("")}</div>${Ready.box(see(o), lang)}`
       : `<div class="muted">${t(o.status === "void" ? "void" : "done")} · ${t(o.order_type === "delivery" ? "delivery" : "pickup")}</div>`}
     ${!now && o.lines.some((l) => l.product_id) ? `<button class="second again" data-again="${esc(o.id)}">↻ ${t("again")}</button>` : ""}</article>`;
 }
+const see = (o) => ({ id: o.id, no: o.order_no, status: o.status, step: o.fulfil_status, delivery: o.order_type === "delivery" });
 function draw() {
   redraw = draw;
   // an order the shop forgot to close doesn't stay "now" for ever
@@ -155,11 +157,13 @@ async function load() {
     const d = await Login.rpc("emenu_my_orders", { p_token: k, p_store_nos: stores });
     if (Login.token() !== k) return; // signed out meanwhile
     if (!d) { Login.clear(); return askPhone(); }
-    const same = JSON.stringify(d) === JSON.stringify(D); D = d; if (!same || redraw !== draw) draw();
+    const same = JSON.stringify(d) === JSON.stringify(D); D = d; d.orders.forEach((o) => Ready.see(see(o), lang)); if (!same || redraw !== draw) draw();
   } catch {
     if (!D) { $("box").innerHTML = `<div class="card" style="text-align:center"><p>${t("net")}</p><button class="main" id="r">${t("retry")}</button></div>`; $("r").onclick = load; redraw = load; return; }
   }
-  timer = setTimeout(() => (document.hidden ? (timer = setTimeout(load, 15000)) : load()), 15000);
+  // in another tab it keeps checking only while an order is being made, so the sound still comes
+  const wait = () => (timer = setTimeout(() => (document.hidden && !D?.orders.some((o) => o.status === "paid" && ["new", "preparing"].includes(o.fulfil_status)) ? wait() : load()), 10000));
+  wait();
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && D) load(); });
 drawTop(); load();

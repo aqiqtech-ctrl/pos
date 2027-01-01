@@ -15,6 +15,7 @@
   h1 { font-size: 26px; line-height: 1.25; margin: 0; } header p { margin: 2px 0 0; color: #6d5a4c; font-size: 15px; }
   .tools { display: flex; gap: 8px; flex: none; } #mine { display: inline-flex; align-items: center; text-decoration: none; white-space: nowrap; }
   #lang, #mine { font: inherit; font-size: 15px; font-weight: 600; min-height: 44px; padding: 0 14px; border: 1px solid #d9ccb8; border-radius: 10px; background: #fff; color: inherit; cursor: pointer; }
+  #mine { background: #2f4a2c; border-color: #2f4a2c; color: #fff; }
   main { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
   a.shop { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 12px; padding: 40px 24px; min-height: 340px; color: #fff; text-decoration: none; transition: filter .2s; }
   .cafe { background: #2f4a2c; } .cafe h2 { color: #e6cd86; } .cafe .go { background: #e6cd86; color: #22361f; }
@@ -68,7 +69,7 @@ function draw() {
   const t = T[lang];
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
-  for (const [id, k] of [["title", "title"], ["sub", "sub"], ["foot", "foot"], ["lang", "other"], ["mine", "mine"]]) document.getElementById(id).textContent = t[k];
+  for (const [id, k] of [["title", "title"], ["sub", "sub"], ["foot", "foot"], ["lang", "other"], ["mine", "mine"]]) document.getElementById(id).textContent = (id === "mine" ? "🧾 " : "") + t[k];
   document.getElementById("shops").innerHTML = SHOPS.map((s) => {
     const d = live?.[s.no], st = d ? d.state : live ? "soon" : failed ? "net" : "wait";
     const [name, what] = s[lang], grey = st === "closed" || st === "soon";

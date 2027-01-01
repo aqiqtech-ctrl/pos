@@ -13,7 +13,8 @@
   body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: #fff9ee; color: #2b1a10; font: 17px/1.55 "IBM Plex Sans Arabic", system-ui, sans-serif; }
   header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 18px 20px; max-width: 1100px; width: 100%; margin: 0 auto; }
   h1 { font-size: 26px; line-height: 1.25; margin: 0; } header p { margin: 2px 0 0; color: #6d5a4c; font-size: 15px; }
-  #lang { font: inherit; font-size: 15px; font-weight: 600; min-height: 44px; padding: 0 14px; border: 1px solid #d9ccb8; border-radius: 10px; background: #fff; color: inherit; cursor: pointer; }
+  .tools { display: flex; gap: 8px; flex: none; } #mine { display: inline-flex; align-items: center; text-decoration: none; white-space: nowrap; }
+  #lang, #mine { font: inherit; font-size: 15px; font-weight: 600; min-height: 44px; padding: 0 14px; border: 1px solid #d9ccb8; border-radius: 10px; background: #fff; color: inherit; cursor: pointer; }
   main { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
   a.shop { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 12px; padding: 40px 24px; min-height: 340px; color: #fff; text-decoration: none; transition: filter .2s; }
   .cafe { background: #2f4a2c; } .cafe h2 { color: #e6cd86; } .cafe .go { background: #e6cd86; color: #22361f; }
@@ -36,7 +37,7 @@
 </style>
 </head>
 <body>
-<header><div><h1 id="title"></h1><p id="sub"></p></div><button id="lang"></button></header>
+<header><div><h1 id="title"></h1><p id="sub"></p></div><div class="tools"><a id="mine" href="my-orders.html?s=577420,563632"></a><button id="lang"></button></div></header>
 <main id="shops"></main>
 <footer id="foot"></footer>
 
@@ -53,9 +54,9 @@ const SHOPS = [
 ];
 const T = {
   ar: { title: "من وين تطلب اليوم؟", sub: "اختر المحل، اطلب وادفع، واستلم من الفرع أو نوصّل لك", open: "مفتوح الآن", busy: "مشغول الآن، جرّب بعد قليل", closed: "مغلق الآن", soon: "الطلب الإلكتروني قريباً", wait: "لحظة…", net: "تعذر التحقق الآن",
-    order: "اطلب الآن", browse: "تصفح المنيو", foot: "المدينة المنورة", other: "English", free: "توصيل مجاني إلى ", deliv: "توصيل إلى ", cart: "في سلتك: " },
+    order: "اطلب الآن", browse: "تصفح المنيو", foot: "المدينة المنورة", other: "English", free: "توصيل مجاني إلى ", deliv: "توصيل إلى ", cart: "في سلتك: ", mine: "طلباتي" },
   en: { title: "Where are you ordering from?", sub: "Choose a shop, order and pay, then pick up or get it delivered", open: "Open now", busy: "Busy now, try again shortly", closed: "Closed now", soon: "Online ordering soon", wait: "One moment…", net: "Can't check right now",
-    order: "Order now", browse: "See the menu", foot: "Madinah, Saudi Arabia", other: "العربية", free: "Free delivery to ", deliv: "Delivery to ", cart: "In your cart: " },
+    order: "Order now", browse: "See the menu", foot: "Madinah, Saudi Arabia", other: "العربية", free: "Free delivery to ", deliv: "Delivery to ", cart: "In your cart: ", mine: "My orders" },
 };
 const { SUPABASE_URL, SUPABASE_ANON_KEY } = window.POS_CONFIG;
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -67,7 +68,7 @@ function draw() {
   const t = T[lang];
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
-  for (const [id, k] of [["title", "title"], ["sub", "sub"], ["foot", "foot"], ["lang", "other"]]) document.getElementById(id).textContent = t[k];
+  for (const [id, k] of [["title", "title"], ["sub", "sub"], ["foot", "foot"], ["lang", "other"], ["mine", "mine"]]) document.getElementById(id).textContent = t[k];
   document.getElementById("shops").innerHTML = SHOPS.map((s) => {
     const d = live?.[s.no], st = d ? d.state : live ? "soon" : failed ? "net" : "wait";
     const [name, what] = s[lang], grey = st === "closed" || st === "soon";

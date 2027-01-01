@@ -15,7 +15,7 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   const mine = url.origin === location.origin;
   if (e.request.method !== "GET" || (!mine && !LIBS.includes(url.hostname))) return;
-  if (mine && /\/(menu|delamo)\.html$/.test(url.pathname)) return; // customer pages are normal web pages
+  if (mine && /\/(menu|delamo|my-orders)\.html$/.test(url.pathname)) return; // customer pages are normal web pages
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const key = mine ? url.origin + (url.pathname === "/" ? "/index.html" : url.pathname) : e.request;

@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="robots" content="noindex" />
+<title>طلباتي · My orders</title>
+<style>
+@font-face { font-family: "Riyal"; src: url("/fonts/riyal-400.woff2") format("woff2"); font-weight: 100 500; size-adjust: 135%; unicode-range: U+20C1; }
+@font-face { font-family: "Riyal"; src: url("/fonts/riyal-700.woff2") format("woff2"); font-weight: 600 900; size-adjust: 135%; unicode-range: U+20C1; }
+  :root { --bg:#fff9ee; --panel:#fff; --ink:#2b1a10; --muted:#6d5a4c; --line:#e6dcca; --accent:#2f4a2c; --ok:#15803d; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--ink); font:16px/1.5 "Riyal","IBM Plex Sans Arabic","Inter",system-ui,sans-serif; -webkit-tap-highlight-color:transparent; }
+  button, input { font:inherit; color:inherit; } button { cursor:pointer; }
+  .wrap { max-width:640px; margin:0 auto; padding:0 16px 40px; }
+  header { max-width:640px; margin:0 auto; padding:16px; display:flex; justify-content:space-between; align-items:center; gap:12px; }
+  h1 { font-size:24px; margin:0; } h2 { font-size:19px; margin:0 0 10px; } .h { font-size:17px; margin:26px 0 10px; }
+  .muted { color:var(--muted); font-size:14px; } small.muted { font-size:13px; }
+  .back { display:inline-block; min-height:32px; line-height:32px; color:var(--accent); text-decoration:none; font-weight:600; font-size:14px; }
+  .lang { border:1px solid var(--line); background:var(--panel); border-radius:10px; min-height:44px; padding:0 14px; font-weight:600; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:12px; }
+  .card.now { border:2px solid var(--accent); }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:12px; } .shop { display:flex; align-items:center; gap:10px; min-width:0; }
+  .shop img { width:44px; height:44px; border-radius:50%; object-fit:cover; flex:none; } .no { font-size:26px; font-weight:800; color:var(--accent); }
+  .lines { margin:10px 0 0; }
+  .steps { display:flex; gap:8px; margin:16px 0 0; } .steps div { flex:1; border-top:5px solid var(--line); padding-top:6px; font-size:14px; color:var(--muted); } .steps div.on { border-color:var(--ok); color:var(--ink); font-weight:600; }
+  .main { width:100%; min-height:52px; border:0; border-radius:14px; background:var(--accent); color:#fff; font-weight:700; } .main:disabled { opacity:.5; }
+  a.main { display:grid; place-items:center; text-decoration:none; }
+  .second { width:100%; min-height:48px; border:1px solid var(--line); background:var(--panel); border-radius:14px; font-weight:600; margin-top:10px; } .second:disabled { opacity:.6; }
+  .field { display:block; margin:0 0 12px; font-size:14px; color:var(--muted); } .field input { display:block; width:100%; margin-top:5px; padding:12px; border:1px solid var(--line); border-radius:12px; background:var(--panel); color:var(--ink); font-size:18px; }
+  .tel { display:flex; align-items:stretch; margin-top:5px; direction:ltr; } .tel b { display:grid; place-items:center; padding:0 14px; border:1px solid var(--line); border-inline-end:0; border-radius:12px 0 0 12px; background:#f6efe0; color:var(--ink); font-size:18px; letter-spacing:1px; }
+  .field .tel input { margin:0; border-radius:0 12px 12px 0; letter-spacing:2px; min-width:0; }
+  .rem { min-height:48px; display:flex; align-items:center; gap:12px; } .rem input { width:22px; height:22px; accent-color:var(--accent); flex:none; }
+  .err { color:#b91c1c; min-height:22px; margin:8px 0; }
+  :focus-visible { outline:3px solid #f0a37f; outline-offset:2px; }
+</style>
+</head>
+<body>
+<header><div><a class="back" id="back"></a><h1 id="title"></h1></div><button class="lang" id="lang" type="button"></button></header>
+<main class="wrap" id="box"></main>
+
+<script src="config.js"></script>
+<script src="ui.js"></script>
+<script src="emenu-login.js"></script>
+<script>
+// Aqiq Tech POS: my-orders.html, the signed-in customer's orders.
+// ?s=577420,563632 are the shops to show. &b= is the menu the customer came from.
+const T = {
+  ar: { title: "طلباتي", other: "English", back: "› رجوع للمنيو", shops: "› كل فروع ديلامو", intro: "اكتب رقم جوالك لتشوف طلباتك وتتابعها.", phone: "رقم الجوال", next: "متابعة", bad: "أكمل رقم الجوال: 8 أرقام بعد 05",
+    now: "طلبك الآن", old: "طلبات سابقة", none: "ما عندك طلبات بعد", none2: "طلباتك المدفوعة بهذا الرقم تظهر هنا.", s1: "استلمنا طلبك", s2: "قيد التحضير", s3: "جاهز للاستلام", s3d: "في الطريق إليك",
+    done: "تم التسليم", void: "ملغي", pickup: "استلام", delivery: "توصيل", offers: "العروض", offersOn: "أرسلوا لي عروض ", me: "مسجل بالرقم ", out: "تسجيل الخروج", outask: "تسجيل الخروج من هذا الجهاز؟ سنطلب رمزاً جديداً في الطلب القادم.", net: "تعذر الاتصال. تأكد من الإنترنت وحاول مرة أخرى.", retry: "حاول مرة أخرى", wait: "لحظة…" },
+  en: { title: "My orders", other: "العربية", back: "‹ Back to the menu", shops: "‹ All Delamo shops", intro: "Enter your mobile number to see and track your orders.", phone: "Mobile number", next: "Continue", bad: "Complete the mobile number: 8 digits after 05",
+    now: "Your order now", old: "Earlier orders", none: "No orders yet", none2: "Paid orders with this number appear here.", s1: "Order received", s2: "Being prepared", s3: "Ready to pick up", s3d: "On the way to you",
+    done: "Completed", void: "Cancelled", pickup: "Pick-up", delivery: "Delivery", offers: "Offers", offersOn: "Send me offers from ", me: "Signed in as ", out: "Sign out", outask: "Sign out on this phone? We'll ask for a new code with your next order.", net: "Can't connect. Check your internet and try again.", retry: "Try again", wait: "One moment…" },
+};
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const q = new URLSearchParams(location.search), DELAMO = [577420, 563632];
+const stores = (q.get("s") || "").split(",").map(Number).filter((n) => n >= 100000 && n <= 999999).slice(0, 10);
+if (!stores.length) stores.push(...DELAMO);
+const from = /^[0-9a-f-]{36}$/i.test(q.get("b") || "") ? q.get("b") : null, delamo = stores.every((n) => DELAMO.includes(n));
+let lang = "ar"; try { if (JSON.parse(localStorage.getItem("em_lang")) === "en") lang = "en"; } catch {}
+const t = (k) => T[lang][k], nm = (o) => (lang === "ar" ? o.name_ar || o.name : o.name);
+let D = null, redraw = () => {}, timer;
+
+function drawTop() {
+  document.documentElement.lang = lang; document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  document.title = $("title").textContent = t("title"); $("lang").textContent = t("other");
+  $("back").textContent = from ? t("back") : t("shops");
+  $("back").href = from ? `menu.html?b=${encodeURIComponent(from)}${delamo ? "&from=delamo" : ""}` : "delamo.html";
+  $("back").style.visibility = from || delamo ? "" : "hidden";
+}
+$("lang").onclick = () => { lang = lang === "ar" ? "en" : "ar"; try { localStorage.setItem("em_lang", JSON.stringify(lang)); } catch {} drawTop(); redraw(); };
+
+function askPhone(value = "") {
+  clearTimeout(timer); D = null;
+  $("box").innerHTML = `<div class="card"><p>${t("intro")}</p><form id="f"><label class="field">${t("phone")}<span class="tel"><b>05</b><input id="p" type="tel" inputmode="numeric" autocomplete="tel" dir="ltr" placeholder="XXXXXXXX" value="${esc(value)}" /></span></label>
+    <div class="err" id="e" role="alert"></div><button class="main">${t("next")}</button></form></div>`;
+  Login.phoneBox($("p"));
+  redraw = () => askPhone($("p")?.value);
+  $("f").onsubmit = (e) => {
+    e.preventDefault();
+    const d = Login.digits($("p").value);
+    if (!/^\d{8}$/.test(d)) { $("p").focus(); return ($("e").textContent = t("bad")); }
+    redraw = () => {};
+    $("box").innerHTML = `<div class="card" id="c"></div>`;
+    Login.confirm($("c"), { phone: "05" + d, lang, back: () => askPhone(d), done: () => load() });
+  };
+}
+
+const money = (o) => withCur(Number(o.total).toFixed(2), o.currency);
+function card(o, now) {
+  const s = D.shops.find((x) => x.store_no === o.store_no) || { name: "" }, step = { new: 1, preparing: 2, ready: 3, done: 3 }[o.fulfil_status] || 1;
+  return `<article class="card ${now ? "now" : ""}"><div class="row"><div class="shop">${/^https:\/\//.test(s.logo_url || "") ? `<img src="${esc(s.logo_url)}" alt="" />` : ""}<div><b>${esc(nm(s))}</b>
+      <div class="muted">${new Date(o.created_at).toLocaleString(lang === "ar" ? "ar-u-ca-gregory-nu-latn" : "en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Riyadh" })}</div></div></div>
+      <div style="text-align:end"><div class="${now ? "no" : ""}" dir="ltr"><b>#${esc(o.order_no)}</b></div><div>${money(o)}</div></div></div>
+    <p class="lines muted">${o.lines.map((l) => `${Number(l.qty)} × ${esc(nm(l))}`).join(lang === "ar" ? "، " : ", ")}</p>
+    ${now ? `<div class="steps">${["s1", "s2", o.order_type === "delivery" ? "s3d" : "s3"].map((k, i) => `<div class="${i < step ? "on" : ""}">${t(k)}</div>`).join("")}</div>`
+      : `<div class="muted">${t(o.status === "void" ? "void" : "done")} · ${t(o.order_type === "delivery" ? "delivery" : "pickup")}</div>`}</article>`;
+}
+function draw() {
+  redraw = draw;
+  // an order the shop forgot to close doesn't stay "now" for ever
+  const now = D.orders.filter((o) => o.status === "paid" && o.fulfil_status !== "done" && Date.now() - new Date(o.created_at) < 864e5), old = D.orders.filter((o) => !now.includes(o));
+  $("box").innerHTML = `${now.length ? `<h2 class="h">${t("now")}</h2>${now.map((o) => card(o, true)).join("")}` : ""}
+    ${old.length ? `<h2 class="h">${t("old")}</h2>${old.map((o) => card(o)).join("")}` : ""}
+    ${D.orders.length ? "" : `<div class="card" style="text-align:center"><h2>${t("none")}</h2><p class="muted">${t("none2")}</p></div>`}
+    ${D.shops.length ? `<h2 class="h">${t("offers")}</h2><div class="card">${D.shops.map((s) => `<label class="rem"><input type="checkbox" data-o="${esc(s.branch_id)}" ${s.offers ? "checked" : ""} /><span>${t("offersOn")}${esc(nm(s))}</span></label>`).join("")}<div class="err" id="oe" role="alert" style="min-height:0;margin:0"></div></div>` : ""}
+    <p class="muted" style="text-align:center;margin-top:26px">${t("me")}<b dir="ltr">${Login.mask(D.phone)}</b></p><button class="second" id="out">${t("out")}</button>`;
+  $("box").querySelectorAll("[data-o]").forEach((c) => (c.onchange = async () => {
+    c.disabled = true; $("oe").textContent = "";
+    try { await Login.rpc("emenu_set_offers", { p_token: Login.token(), p_branch_id: c.dataset.o, p_on: c.checked }); D.shops.find((s) => s.branch_id === c.dataset.o).offers = c.checked; }
+    catch { c.checked = !c.checked; if ($("oe")) $("oe").textContent = t("net"); }
+    c.disabled = false;
+  }));
+  $("out").onclick = async () => { if (!confirm(t("outask"))) return; await Login.out(); askPhone(); };
+}
+async function load() {
+  clearTimeout(timer);
+  const k = Login.token();
+  if (!k) return askPhone();
+  if (!D) { $("box").innerHTML = `<p class="muted">${t("wait")}</p>`; redraw = () => {}; }
+  try {
+    const d = await Login.rpc("emenu_my_orders", { p_token: k, p_store_nos: stores });
+    if (Login.token() !== k) return; // signed out meanwhile
+    if (!d) { Login.clear(); return askPhone(); }
+    const same = JSON.stringify(d) === JSON.stringify(D); D = d; if (!same || redraw !== draw) draw();
+  } catch {
+    if (!D) { $("box").innerHTML = `<div class="card" style="text-align:center"><p>${t("net")}</p><button class="main" id="r">${t("retry")}</button></div>`; $("r").onclick = load; redraw = load; return; }
+  }
+  timer = setTimeout(() => (document.hidden ? (timer = setTimeout(load, 15000)) : load()), 15000);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && D) load(); });
+drawTop(); load();
+</script>
+</body>
+</html>

@@ -107,7 +107,7 @@ const store = {
 };
 
 const T = {
-  ar: { st_open: "مفتوح الآن", st_busy: "مشغول الآن", st_closed: "مغلق الآن", busy: "عندنا ضغط الآن. تقدر تجهّز سلتك وتطلب بعد قليل.", how: "كيف تستلم طلبك؟", how1: "أستلم من الفرع", how2: "توصيل إلى ", free0: "مجاناً",
+  ar: { badphone: "رقم الجوال غير صحيح. اكتب 10 أرقام تبدأ بـ 05", st_open: "مفتوح الآن", st_busy: "مشغول الآن", st_closed: "مغلق الآن", busy: "عندنا ضغط الآن. تقدر تجهّز سلتك وتطلب بعد قليل.", how: "كيف تستلم طلبك؟", how1: "أستلم من الفرع", how2: "توصيل إلى ", free0: "مجاناً",
     spot: "وين مكانك في الحديقة؟", spoth: "مثال: عند البوابة الرئيسية، سيارة بيضاء", s3d: "في الطريق إليك", doned: "تم توصيل الطلب. بالعافية!", deliv: "توصيل إلى ", nolive: "الدفع غير متاح مؤقتاً. لم يتم خصم أي مبلغ. تواصل مع المحل.", gone: "نفد", goneask: "نفد من طلبك: ", goneask2: ". احذفه للمتابعة.", shops: "› كل فروع ديلامو", list: "قائمة", grid: "شبكة", large: "صور كبيرة", other_cat: "أخرى", all: "الكل", closed: "لا نستقبل الطلبات الإلكترونية الآن. يمكنك تصفح المنيو.", add: "أضف للطلب", extras: "الإضافات", free: "مجاناً",
     note: "ملاحظة (اختياري)", cart: "طلبك", view: "عرض الطلب", name: "الاسم", phone: "رقم الجوال", pay: "متابعة للدفع", total: "الإجمالي",
     vat: "ضريبة القيمة المضافة", vatin: "شامل الضريبة", pickup: "الاستلام من الفرع", payt: "الدفع", back: "رجوع", confirming: "نتأكد من الدفع…",
@@ -117,7 +117,7 @@ const T = {
     help: "وصلت عملية الدفع لكنها لم ترتبط بالطلب", help2: "لا تدفع مرة أخرى. اعرض هذا الرقم على الكاشير:", again: "طلب جديد",
     bad: "هذا المنيو غير متاح", badlink: "افتح المنيو من رابط المحل.", net: "تعذر الاتصال. تأكد من الإنترنت وحاول مرة أخرى.", void: "تم إلغاء الطلب. تواصل مع المحل.",
     test: "وضع تجريبي: لن يتم خصم أي مبلغ", empty: "لا توجد أصناف", close: "إغلاق", nopay: "تعذر تحميل نموذج الدفع. حدّث الصفحة.", kcal: "سعرة", other: "English", cur: "ر.س" },
-  en: { st_open: "Open now", st_busy: "Busy now", st_closed: "Closed now", busy: "We're very busy right now. You can fill your cart and order in a little while.", how: "How do you want your order?", how1: "Pick up at the branch", how2: "Delivery to ", free0: "Free",
+  en: { badphone: "Check the mobile number. It should be 10 digits starting with 05", st_open: "Open now", st_busy: "Busy now", st_closed: "Closed now", busy: "We're very busy right now. You can fill your cart and order in a little while.", how: "How do you want your order?", how1: "Pick up at the branch", how2: "Delivery to ", free0: "Free",
     spot: "Where are you in the park?", spoth: "Example: by the main gate, white car", s3d: "On the way to you", doned: "Order delivered. Enjoy!", deliv: "Delivery to ", nolive: "Payment isn't available right now. Nothing was charged. Please contact the shop.", gone: "Sold out", goneask: "Sold out: ", goneask2: ". Remove it to continue.", shops: "‹ All Delamo shops", list: "List", grid: "Grid", large: "Large pictures", other_cat: "Other", all: "All", closed: "We're not taking online orders right now. You can still browse the menu.", add: "Add to order", extras: "Add-ons", free: "Free",
     note: "Note (optional)", cart: "Your order", view: "View order", name: "Name", phone: "Mobile number", pay: "Continue to payment", total: "Total",
     vat: "VAT", vatin: "VAT included", pickup: "Pick up at the branch", payt: "Payment", back: "Back", confirming: "Confirming your payment…",
@@ -329,6 +329,10 @@ function cartSheet(error = "") {
     const c = keep(), btn = $("c-go");
     // Arabic keyboards type ٠١٢, so turn those into 012
     c.phone = c.phone.replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[^\d+]/g, "");
+    if (M.business.currency === "SAR") { // a Saudi mobile is 05 and 8 more digits; a visitor's number starts with + and its country code
+      c.phone = c.phone.replace(/^(\+|00)?966(0?5\d{8})$/, "$2").replace(/^5(\d{8})$/, "05$1").replace(/^00/, "+");
+      if (!/^05\d{8}$/.test(c.phone) && !/^\+(?!966)[1-9]\d{8,14}$/.test(c.phone)) { $("c-phone").focus(); return ($("c-err").textContent = t("badphone")); }
+    }
     if (typeof Moyasar === "undefined") return ($("c-err").textContent = t("nopay"));
     if (c.delivery && c.spot.length < 3) { $("c-spot").focus(); return ($("c-err").textContent = t("spot")); }
     btn.disabled = true; $("c-err").textContent = "";

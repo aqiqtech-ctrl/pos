@@ -110,3 +110,11 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 #size-box { grid-column: 1 / -1; margin-bottom: 12px; }
 #size-box .rowline { margin-bottom: 6px; }
 @media (max-width: 480px) { #size-box .rowline { grid-template-columns: 1fr 80px 70px 36px; } }
+
+/* staff files */
+.docrow { display: grid; grid-template-columns: 1.3fr 1fr 1fr 36px; gap: 8px; align-items: end; padding: 8px 0; border-bottom: 1px dashed var(--line); }
+.docrow label, .staffrow label { margin: 0; }
+.docrow .lbl { grid-column: 1 / -1; order: 1; }
+.docrow .x { width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; color: var(--danger); font-weight: 700; }
+.staffrow { display: grid; grid-template-columns: 1fr 150px; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+@media (max-width: 560px) { .docrow { grid-template-columns: 1fr 1fr; } .docrow .x { justify-self: end; } }

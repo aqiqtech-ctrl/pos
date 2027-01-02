@@ -905,6 +905,63 @@ Worth | Valeur | Valor | القيمة
 Write here what isn't a supplier purchase or a salary: rent, electricity, internet, repairs… | Notez ici ce qui n'est ni un achat fournisseur ni un salaire : loyer, électricité, internet, réparations… | Anote aquí lo que no es compra a proveedor ni salario: alquiler, electricidad, internet, reparaciones… | سجّل هنا ما ليس شراءً من مورد ولا راتبًا: الإيجار، الكهرباء، الإنترنت، الإصلاحات…
 Write the amount | Écrivez le montant | Escriba el importe | اكتب المبلغ
 compared with | comparé à | comparado con | مقارنة مع
+Staff & salaries | Personnel et salaires | Personal y salarios | الموظفون والرواتب
+Staff files | Dossiers du personnel | Fichas del personal | ملفات الموظفين
+Staff file | Dossier | Ficha | ملف الموظف
+Add from my staff | Ajouter depuis mon personnel | Añadir desde mi personal | إضافة من موظفي المتجر
+Basic salary | Salaire de base | Salario base | الراتب الأساسي
+Allowances | Indemnités | Complementos | البدلات
+Bonus | Prime | Prima | المكافأة
+Bonus, overtime | Prime, heures sup. | Prima, horas extra | مكافأة، عمل إضافي
+Housing | Logement | Vivienda | السكن
+Housing allowance | Indemnité de logement | Complemento de vivienda | بدل السكن
+Transport allowance | Indemnité de transport | Complemento de transporte | بدل النقل
+Other allowance | Autre indemnité | Otro complemento | بدل آخر
+Monthly pay | Paie mensuelle | Paga mensual | الراتب الشهري الكامل
+Each month: | Chaque mois : | Cada mes: | كل شهر:
+No salary | Sans salaire | Sin salario | بدون راتب
+Gets a salary | Reçoit un salaire | Recibe un salario | يستلم راتبًا
+Left | Parti | Se fue | غادر العمل
+Job title | Poste | Puesto | المسمى الوظيفي
+Nationality | Nationalité | Nacionalidad | الجنسية
+Date of birth | Date de naissance | Fecha de nacimiento | تاريخ الميلاد
+Started work on | A commencé le | Empezó el | تاريخ بدء العمل
+Documents | Documents | Documentos | الوثائق
+Documents to renew | Documents à renouveler | Documentos por renovar | وثائق تحتاج تجديد
+Expired | Expiré | Caducado | منتهية
+Expires soon | Expire bientôt | Caduca pronto | تنتهي قريبًا
+Expires on | Expire le | Caduca el | تنتهي في
++ Document | + Document | + Documento | + وثيقة
+Document type | Type de document | Tipo de documento | نوع الوثيقة
+Document name | Nom du document | Nombre del documento | اسم الوثيقة
+Number | Numéro | Número | الرقم
+National ID | Carte d'identité | Documento de identidad | الهوية الوطنية
+Residence permit (Iqama) | Titre de séjour (Iqama) | Permiso de residencia (Iqama) | الإقامة
+Passport | Passeport | Pasaporte | جواز السفر
+Work permit | Permis de travail | Permiso de trabajo | رخصة العمل
+Driving licence | Permis de conduire | Permiso de conducir | رخصة القيادة
+Health certificate | Certificat médical | Certificado sanitario | الشهادة الصحية
+Medical insurance card | Carte d'assurance maladie | Tarjeta de seguro médico | بطاقة التأمين الطبي
+Work contract | Contrat de travail | Contrato de trabajo | عقد العمل
+Residence and work permits | Titres de séjour et permis de travail | Permisos de residencia y trabajo | رسوم الإقامة ورخصة العمل
+Staff medical insurance | Assurance maladie du personnel | Seguro médico del personal | التأمين الطبي للموظفين
+Social insurance | Cotisations sociales | Seguridad social | التأمينات الاجتماعية
+Travel tickets | Billets de voyage | Billetes de viaje | تذاكر السفر
+Other staff benefits | Autres avantages du personnel | Otros beneficios del personal | مزايا أخرى للموظفين
+Other costs this year | Autres coûts cette année | Otros costes este año | تكاليف أخرى هذا العام
++ Cost | + Coût | + Coste | + تكلفة
+For | Pour | Para | عن
+For an employee | Pour un employé | Para un empleado | عن موظف
+— the shop — | — le magasin — | — la tienda — | — المتجر —
+Permit, insurance and ticket costs go in with “+ Cost” in Staff files, not in the salary. | Les frais de permis, d'assurance et de billets s'ajoutent avec « + Coût » dans Dossiers du personnel, pas dans le salaire. | Los costes de permisos, seguro y billetes se añaden con «+ Coste» en Fichas del personal, no en el salario. | رسوم الإقامة والتأمين والتذاكر تُضاف من «+ تكلفة» في ملفات الموظفين، وليس ضمن الراتب.
+Tick the people you want a file for. Someone who takes no salary, like an owner, can have a file with salary 0. | Cochez les personnes à ajouter. Quelqu'un sans salaire, comme un propriétaire, peut avoir un dossier avec un salaire de 0. | Marque a las personas que quiere añadir. Quien no cobra, como un propietario, puede tener una ficha con salario 0. | حدد من تريد فتح ملف له. من لا يستلم راتبًا، مثل المالك، يمكن أن يكون له ملف براتب 0.
+Tick at least one person | Cochez au moins une personne | Marque al menos a una persona | حدد شخصًا واحدًا على الأقل
+No staff files yet. Press “Add from my staff” or “+ Employee”. | Aucun dossier pour l'instant. Appuyez sur « Ajouter depuis mon personnel » ou « + Employé ». | Aún no hay fichas. Pulse «Añadir desde mi personal» o «+ Empleado». | لا توجد ملفات بعد. اضغط «إضافة من موظفي المتجر» أو «+ موظف».
+No one with a salary yet. Press “Add from my staff” or “+ Employee”. | Personne avec un salaire pour l'instant. Appuyez sur « Ajouter depuis mon personnel » ou « + Employé ». | Aún no hay nadie con salario. Pulse «Añadir desde mi personal» o «+ Empleado». | لا يوجد موظف براتب بعد. اضغط «إضافة من موظفي المتجر» أو «+ موظف».
+Salaries and staff documents are private. The owner can allow a manager to see them: Management, Staff, Edit. | Les salaires et les documents du personnel sont privés. Le propriétaire peut autoriser un gérant : Gestion, Personnel, Modifier. | Los salarios y documentos del personal son privados. El propietario puede autorizar a un gerente: Gestión, Personal, Editar. | الرواتب ووثائق الموظفين خاصة. يمكن للمالك السماح لمدير برؤيتها من: الإدارة، الموظفون، تعديل.
+This manager can see salaries and staff documents | Ce gérant peut voir les salaires et les documents du personnel | Este gerente puede ver los salarios y documentos del personal | يمكن لهذا المدير رؤية الرواتب ووثائق الموظفين
+Only the owner can do this | Seul le propriétaire peut le faire | Solo el propietario puede hacerlo | هذا الإجراء للمالك فقط
+Run 25_accounting.sql and 26_staff_files.sql in Supabase first. | Exécutez d'abord 25_accounting.sql et 26_staff_files.sql dans Supabase. | Ejecute primero 25_accounting.sql y 26_staff_files.sql en Supabase. | شغّل ملفي 25_accounting.sql و 26_staff_files.sql في Supabase أولًا.
 `;
 
 // ---------- texts with a name or a number inside: [English, French, Spanish, Arabic] ----------

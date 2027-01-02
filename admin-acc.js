@@ -4,7 +4,10 @@
 // for the accountant role the database itself refuses any change to products, prices or categories.
 (() => {
   const CAT = { rent: "Rent", electricity: "Electricity", water: "Water", internet: "Internet and phone", maintenance: "Maintenance", government: "Government fees",
-    marketing: "Marketing", delivery: "Delivery", bank: "Bank and card fees", transport: "Transport", supplies: "Cleaning and supplies", other: "Other" };
+    marketing: "Marketing", delivery: "Delivery", bank: "Bank and card fees", transport: "Transport", supplies: "Cleaning and supplies",
+    permits: "Residence and work permits", insurance: "Staff medical insurance", social: "Social insurance", tickets: "Travel tickets", benefits: "Other staff benefits", other: "Other" };
+  const DOC = { national_id: "National ID", residence: "Residence permit (Iqama)", passport: "Passport", work_permit: "Work permit", driving: "Driving licence", health: "Health certificate",
+    insurance: "Medical insurance card", contract: "Work contract", other: "Other" };
   const COVERS = [[0, "That day only"], [1, "1 month"], [3, "3 months"], [6, "6 months"], [12, "1 year"]];
   const HOW = [["bank_transfer", "Bank transfer"], ["cash", "Cash"], ["card", "Card"]];
   const num = Number, sum = (l, f) => l.reduce((s, x) => s + num(f(x) || 0), 0);
@@ -13,8 +16,8 @@
   const ask = async (p) => { // before the SQL file is run
     try { return await q(p); } catch (e) {
       if (!/could not find|schema cache|does not exist/i.test(errText(e))) throw e;
-      $("main").innerHTML = `<div class="empty">Run 25_accounting.sql in Supabase first.</div>`;
-      throw new Error("Run 25_accounting.sql in Supabase first.");
+      $("main").innerHTML = `<div class="empty">Run 25_accounting.sql and 26_staff_files.sql in Supabase first.</div>`;
+      throw new Error("Run 25_accounting.sql and 26_staff_files.sql in Supabase first.");
     }
   };
   const report = (biz, from, to) => ask(db.rpc("acc_report", { p_business_id: biz, p_from: from, p_to: to }));
@@ -65,6 +68,7 @@
       const others = A.shops.filter((s) => s.business_id !== A.biz.id);
       const [r, w, ...rest] = await Promise.all([report(A.biz.id, from, to), report(A.biz.id, a, b), ...others.map((s) => report(s.business_id, from, to))]);
       if (mine !== turn || A.view !== "money") return; // another choice was made meanwhile
+      if (mine === 1) loadPeople().then(allDocs).catch(() => {});
       const cats = Object.keys(CAT).filter((k) => num(r.expenses[k]) || num(w.expenses[k]));
       rows = [
         ["Sales with VAT", r.gross, w.gross, true], ...(num(r.vat) || num(w.vat) ? [["VAT in the sales", r.vat, w.vat, false]] : []), ["Sales without VAT", r.net, w.net, true, true],
@@ -188,6 +192,7 @@
   VIEWS.expenses = async () => {
     month ||= today().slice(0, 8) + "01";
     const get = (m) => ask(db.from("expenses").select("*").eq("business_id", A.biz.id).gte("expense_date", m).lte("expense_date", monthEnd(m)).order("expense_date", { ascending: false }));
+    await loadPeople();
     const rows = await get(month), live = rows.filter((x) => !x.cancelled_at);
     $("main").innerHTML = head("Expenses", `<button class="btn" id="x-copy">Copy last month's bills</button><button class="btn" id="x-export">Export Excel (CSV)</button><button class="btn primary" id="x-add">+ Expense</button>`) + `
       <div class="filters">${monthPick("x-month", month)}</div>
@@ -195,19 +200,19 @@
         <div class="kpi"><div class="l">Still to pay</div><div class="v">${cur(sum(live, (x) => x.amount - x.paid_amount))}</div></div></div><div id="x-body"></div>
       <p class="muted small">Write here what isn't a supplier purchase or a salary: rent, electricity, internet, repairs…</p>`;
     $("x-body").innerHTML = table([
-      { label: "Date", get: (x) => x.expense_date }, { label: "Kind", html: (x) => `<b>${CAT[x.category]}</b>` }, { label: "Paid to", html: (x) => `<span class="shop-name">${esc(x.paid_to || "")}</span>` },
+      { label: "Date", get: (x) => x.expense_date }, { label: "Kind", html: (x) => `<b>${CAT[x.category]}</b>` }, { label: "Paid to", html: (x) => `<span class="shop-name">${esc(x.paid_to || "")}</span>${forWho(x) ? `<div class="muted small"><span>For</span> <span class="shop-name">${esc(forWho(x))}</span></div>` : ""}` },
       { label: "Covers", html: (x) => COVERS.find((c) => c[0] === x.covers_months)[1] }, { label: "Payment", html: (x) => (x.cancelled_at ? pill("Cancelled") : payPill(num(x.amount), num(x.paid_amount))) },
       { label: "Amount", num: true, html: (x) => (x.cancelled_at ? `<s>${money(x.amount)}</s>` : money(x.amount)) },
     ], rows, { onRow: true, empty: "No expenses in this month." });
     bindRows($("x-body"), rows, expenseForm);
     pickMonth("expenses");
     $("x-add").onclick = () => expenseForm();
-    $("x-export").onclick = () => csvDownload(`expenses-${month.slice(0, 7)}.csv`, [["Date", "Kind", "Paid to", "Amount", "Paid", "Paid by", "Notes"], ...live.map((x) => [x.expense_date, T(CAT[x.category]), x.paid_to || "", x.amount, x.paid_amount, T(PAY[x.payment_method]), x.notes || ""])]);
+    $("x-export").onclick = () => csvDownload(`expenses-${month.slice(0, 7)}.csv`, [["Date", "Kind", "Paid to", "Employee", "Amount", "Paid", "Paid by", "Notes"], ...live.map((x) => [x.expense_date, T(CAT[x.category]), x.paid_to || "", forWho(x), x.amount, x.paid_amount, T(PAY[x.payment_method]), x.notes || ""])]);
     $("x-copy").onclick = () => run(async () => {
-      const was = (await get(monthsBack(month, 1))).filter((x) => !x.cancelled_at && x.covers_months === 1 && !live.some((y) => y.category === x.category && (y.paid_to || "") === (x.paid_to || "")));
+      const was = (await get(monthsBack(month, 1))).filter((x) => !x.cancelled_at && x.covers_months === 1 && !live.some((y) => y.category === x.category && y.employee_id === x.employee_id && (y.paid_to || "") === (x.paid_to || "")));
       if (!was.length) return toast("Last month has no monthly bills that are missing here", "warn");
       if (!confirm(`Copy ${was.length} monthly bills as unpaid? You can correct the amounts after.`)) return;
-      await ask(db.from("expenses").insert(was.map((x) => ({ business_id: A.biz.id, branch_id: x.branch_id, category: x.category, paid_to: x.paid_to, amount: x.amount,
+      await ask(db.from("expenses").insert(was.map((x) => ({ business_id: A.biz.id, branch_id: x.branch_id, employee_id: x.employee_id, category: x.category, paid_to: x.paid_to, amount: x.amount,
         expense_date: monthsBack(x.expense_date, -1), due_date: x.due_date && monthsBack(x.due_date, -1), covers_months: 1, payment_method: x.payment_method }))));
       toast("Copied"); VIEWS.expenses();
     });
@@ -219,7 +224,11 @@
     $("modal-body").append(b);
     b.onclick = () => run(async () => { if (!confirm("Cancel this entry? It stays in the list but no longer counts.")) return; await ask(db.from(tbl).update({ cancelled_at: new Date().toISOString() }).eq("id", x.id)); closeModal(); toast("Cancelled"); VIEWS[view](); });
   }
+  let people = []; // the staff files, empty for a manager the owner hasn't allowed
+  const loadPeople = async () => (people = await ask(db.from("employees").select("*").eq("business_id", A.biz.id).order("name")));
+  const forWho = (x) => people.find((e) => e.id === x.employee_id)?.name || "";
   function expenseForm(x = {}) {
+    const back = A.view;
     const inMonth = today().startsWith(month?.slice(0, 7) || "") || !month ? today() : month;
     openModal({
       title: x.id ? "Expense" : "New expense", hideSave: !!x.cancelled_at,
@@ -228,73 +237,155 @@
         { key: "paid_to", label: "Paid to", value: x.paid_to }, { key: "date", label: "Bill date", type: "date", value: x.expense_date || inMonth, required: true },
         { key: "covers", label: "It covers", type: "select", value: x.covers_months ?? 1, options: COVERS }, { key: "due", label: "Pay before", type: "date", value: x.due_date },
         { key: "paid", label: "Paid so far", type: "number", step: "0.01", value: x.paid_amount ?? 0 }, { key: "method", label: "Paid by", type: "select", value: x.payment_method || "bank_transfer", options: HOW },
-        { key: "notes", label: "Notes", value: x.notes, full: true }],
+        { key: "person", label: "For an employee", type: "select", value: x.employee_id || "", options: [["", "— the shop —"], ...people.filter((e) => e.is_active || e.id === x.employee_id).map((e) => [e.id, e.name])] },
+        { key: "notes", label: "Notes", value: x.notes }],
       html: `<p class="muted small">A bill that covers months is counted over those months, from the first day of its month.</p>`,
       onSave: async () => {
-        const row = { category: val("category"), amount: val("amount"), paid_to: val("paid_to"), expense_date: val("date"), covers_months: num(val("covers")), due_date: val("due"), paid_amount: paidNow(val("amount")), payment_method: val("method"), notes: val("notes") };
+        const row = { category: val("category"), amount: val("amount"), paid_to: val("paid_to"), expense_date: val("date"), covers_months: num(val("covers")), due_date: val("due"), paid_amount: paidNow(val("amount")), payment_method: val("method"), notes: val("notes"), ...(people.length ? { employee_id: val("person") } : {}) };
         if (!(row.amount > 0)) throw new Error("Write the amount");
         await ask(x.id ? db.from("expenses").update(row).eq("id", x.id) : db.from("expenses").insert({ ...row, business_id: A.biz.id }));
-        month = row.expense_date.slice(0, 8) + "01"; toast("Saved"); if (A.view === "owed") VIEWS.owed(); else VIEWS.expenses();
+        if (back === "expenses") month = row.expense_date.slice(0, 8) + "01"; toast("Saved"); VIEWS[back]();
       },
     });
-    cancelButton("expenses", x, A.view === "owed" ? "owed" : "expenses");
+    cancelButton("expenses", x, back);
   }
 
   // =====================================================================
-  //  SALARIES
+  //  STAFF & SALARIES: the salaries of a month, and each person's file
   // =====================================================================
+  const ALLOW = ["housing", "transport", "other_allowance"], allow = (x) => sum(ALLOW, (k) => x[k]), pay = (e) => num(e.salary) + allow(e);
+  const SOON = 60; // days
+  const expiry = (d) => { // how close a document is to its last day
+    const n = days(today(), d) - 1;
+    return n < 0 ? pill("Expired", "bad") : n <= SOON ? pill("Expires soon", "warn") : "";
+  };
+  const docName = (d) => (d.kind === "other" && d.label) || DOC[d.kind];
+  const docBadge = (list) => { const n = list.filter((d) => d.expires_on && expiry(d.expires_on)).length, b = $("doc-badge"); b.textContent = n; b.classList.toggle("hidden", !n); };
+  const allDocs = async () => {
+    const list = await ask(db.from("employee_documents").select("*").eq("business_id", A.biz.id).order("expires_on"));
+    docBadge(list.filter(working));
+    return list;
+  };
+  const working = (d) => people.some((e) => e.id === d.employee_id && e.is_active);
+  let tab = "pay";
   VIEWS.salaries = async () => {
     month ||= today().slice(0, 8) + "01";
-    const [people, pays] = await Promise.all([ask(db.from("employees").select("*").eq("business_id", A.biz.id).order("name")), ask(db.from("payroll").select("*").eq("business_id", A.biz.id).eq("month", month))]);
-    const rows = people.map((e) => ({ e, p: pays.find((p) => p.employee_id === e.id) })).filter((x) => x.p || x.e.is_active), open = rows.filter((x) => !x.p);
-    $("main").innerHTML = head("Salaries", `<button class="btn" id="y-export">Export Excel (CSV)</button><button class="btn ${people.length ? "" : "primary"}" id="y-add">+ Employee</button>${open.length ? `<button class="btn primary" id="y-open">Add this month's salaries</button>` : ""}`) + `
-      <div class="filters">${monthPick("x-month", month)}</div>
+    if (!(await ask(db.rpc("can_payroll", { p_business_id: A.biz.id }))))
+      return ($("main").innerHTML = head("Staff &amp; salaries") + `<div class="empty">Salaries and staff documents are private. The owner can allow a manager to see them: Management, Staff, Edit.</div>`);
+    await loadPeople();
+    const [docs, members] = await Promise.all([allDocs(), q(db.from("business_members").select("*").eq("business_id", A.biz.id).eq("is_active", true).order("created_at"))]);
+    const fresh = members.filter((m) => !people.some((e) => e.user_id === m.user_id)), due = docs.filter((d) => working(d) && d.expires_on && expiry(d.expires_on));
+    const files = tab === "files", pays = files ? [] : await ask(db.from("payroll").select("*").eq("business_id", A.biz.id).eq("month", month));
+    const rows = people.map((e) => ({ e, p: pays.find((p) => p.employee_id === e.id) })).filter((x) => files || x.p || (x.e.is_active && x.e.on_payroll)), open = rows.filter((x) => !x.p);
+    $("main").innerHTML = head("Staff &amp; salaries", `<button class="btn" id="y-export">Export Excel (CSV)</button>${fresh.length ? `<button class="btn ${people.length ? "" : "primary"}" id="y-load">Add from my staff</button>` : ""}<button class="btn" id="y-add">+ Employee</button>
+        ${!files && open.length ? `<button class="btn primary" id="y-open">Add this month's salaries</button>` : ""}`) + `
+      <div class="tabs"><button data-t="pay">Salaries</button><button data-t="files">Staff files</button></div>
+      ${due.length ? `<div class="panel" style="margin-bottom:16px;border-color:var(--warn)"><h3>Documents to renew</h3>${due.map((d) => `<div style="padding:3px 0"><b class="shop-name">${esc(people.find((e) => e.id === d.employee_id).name)}</b> · <span>${esc(docName(d))}</span> · <span dir="ltr">${d.expires_on}</span> ${expiry(d.expires_on)}</div>`).join("")}</div>` : ""}
+      ${files ? "" : `<div class="filters">${monthPick("x-month", month)}</div>
       <div class="kpis"><div class="kpi"><div class="l">Salaries</div><div class="v">${cur(sum(pays, (p) => p.net))}</div></div><div class="kpi"><div class="l">Paid</div><div class="v">${cur(sum(pays, (p) => p.paid_amount))}</div></div>
-        <div class="kpi"><div class="l">Still to pay</div><div class="v">${cur(sum(pays, (p) => p.net - p.paid_amount))}</div></div></div><div id="y-body"></div>`;
-    $("y-body").innerHTML = table([
-      { label: "Employee", html: (x) => `<b class="shop-name">${esc(x.e.name)}</b>${x.e.job ? `<div class="muted small">${esc(x.e.job)}</div>` : ""}` }, { label: "Salary", num: true, get: (x) => money(x.p ? x.p.salary : x.e.salary) },
-      { label: "Added", num: true, get: (x) => (x.p && num(x.p.additions) ? "+" + money(x.p.additions) : "—") }, { label: "Taken off", num: true, get: (x) => (x.p && num(x.p.deductions) ? "−" + money(x.p.deductions) : "—") },
-      { label: "To receive", num: true, html: (x) => (x.p ? `<b>${money(x.p.net)}</b>` : "—") }, { label: "Payment", html: (x) => (x.p ? payPill(num(x.p.net), num(x.p.paid_amount)) : pill("Not added yet")) },
-      { label: "", act: true, html: (x) => `<button class="btn ghost" data-e="${x.e.id}">Employee</button>` },
-    ], rows, { onRow: true, empty: "Add your employees first. They don't need a login." });
-    bindRows($("y-body"), rows, (x) => (x.p ? payForm(x) : toast("Press “Add this month's salaries” first", "warn")));
-    $("y-body").querySelectorAll("[data-e]").forEach((b) => (b.onclick = () => employeeForm(people.find((e) => e.id === b.dataset.e))));
-    pickMonth("salaries");
+        <div class="kpi"><div class="l">Still to pay</div><div class="v">${cur(sum(pays, (p) => p.net - p.paid_amount))}</div></div></div>`}<div id="y-body"></div>`;
+    document.querySelectorAll("#main .tabs button").forEach((b) => { b.classList.toggle("on", b.dataset.t === tab); b.onclick = () => { tab = b.dataset.t; run(VIEWS.salaries); }; });
+    const who = { label: "Employee", html: (x) => `<b class="shop-name">${esc(x.e.name)}</b>${x.e.job ? `<div class="muted small">${esc(x.e.job)}</div>` : ""}` }, now = (x) => x.p || x.e;
+    if (files) {
+      const year = today().slice(0, 4), spent = await ask(db.from("expenses").select("employee_id, amount").eq("business_id", A.biz.id).is("cancelled_at", null).not("employee_id", "is", null).gte("expense_date", year + "-01-01").lte("expense_date", year + "-12-31"));
+      $("y-body").innerHTML = table([who, { label: "Documents", html: (x) => docs.filter((d) => d.employee_id === x.e.id).map((d) => `<div class="small"><span>${esc(docName(d))}</span> ${d.expires_on ? `<span class="muted" dir="ltr">${d.expires_on}</span> ${expiry(d.expires_on)}` : ""}</div>`).join("") || "—" },
+        { label: "Monthly pay", num: true, html: (x) => (x.e.on_payroll ? money(pay(x.e)) : pill("No salary")) }, { label: "Other costs this year", num: true, get: (x) => money(sum(spent.filter((s) => s.employee_id === x.e.id), (s) => s.amount)) },
+        { label: "Status", html: (x) => (x.e.is_active ? pill("Active", "ok") : pill("Left")) }, { label: "", act: true, html: (x) => `<button class="btn ghost" data-c="${x.e.id}">+ Cost</button>` },
+      ], rows, { onRow: true, empty: "No staff files yet. Press “Add from my staff” or “+ Employee”." });
+      bindRows($("y-body"), rows, (x) => employeeForm(x.e, docs));
+      $("y-body").querySelectorAll("[data-c]").forEach((b) => (b.onclick = () => expenseForm({ employee_id: b.dataset.c, category: "permits", covers_months: 12 })));
+    } else {
+      $("y-body").innerHTML = table([who, { label: "Basic salary", num: true, get: (x) => money(now(x).salary) }, { label: "Allowances", num: true, get: (x) => (allow(now(x)) ? "+" + money(allow(now(x))) : "—") },
+        { label: "Bonus", num: true, get: (x) => (x.p && num(x.p.additions) ? "+" + money(x.p.additions) : "—") }, { label: "Taken off", num: true, get: (x) => (x.p && num(x.p.deductions) ? "−" + money(x.p.deductions) : "—") },
+        { label: "To receive", num: true, html: (x) => (x.p ? `<b>${money(x.p.net)}</b>` : "—") }, { label: "Payment", html: (x) => (x.p ? payPill(num(x.p.net), num(x.p.paid_amount)) : pill("Not added yet")) },
+        { label: "", act: true, html: (x) => `<button class="btn ghost" data-e="${x.e.id}">Staff file</button>` },
+      ], rows, { onRow: true, empty: "No one with a salary yet. Press “Add from my staff” or “+ Employee”." });
+      bindRows($("y-body"), rows, (x) => (x.p ? payForm(x) : toast("Press “Add this month's salaries” first", "warn")));
+      $("y-body").querySelectorAll("[data-e]").forEach((b) => (b.onclick = () => employeeForm(people.find((e) => e.id === b.dataset.e), docs)));
+      pickMonth("salaries");
+    }
     $("y-add").onclick = () => employeeForm();
+    if ($("y-load")) $("y-load").onclick = () => loadStaff(fresh);
     if ($("y-open")) $("y-open").onclick = (ev) => run(async () => {
       ev.target.disabled = true;
-      try { await ask(db.from("payroll").insert(open.map((x) => ({ business_id: A.biz.id, employee_id: x.e.id, month, salary: x.e.salary })))); toast("Added as unpaid"); } finally { VIEWS.salaries(); }
+      try {
+        await ask(db.from("payroll").insert(open.map(({ e }) => ({ business_id: A.biz.id, employee_id: e.id, month, salary: e.salary, housing: e.housing, transport: e.transport, other_allowance: e.other_allowance }))));
+        toast("Added as unpaid");
+      } finally { VIEWS.salaries(); }
     });
-    $("y-export").onclick = () => csvDownload(`salaries-${month.slice(0, 7)}.csv`, [["Employee", "Job", "Salary", "Added", "Taken off", "To receive", "Paid", "Notes"], ...rows.filter((x) => x.p).map(({ e, p }) => [e.name, e.job || "", p.salary, p.additions, p.deductions, p.net, p.paid_amount, p.notes || ""])]);
+    $("y-export").onclick = () => (files
+      ? csvDownload(`staff-${today()}.csv`, [["Employee", "Job", "Monthly pay", "Documents"], ...rows.map(({ e }) => [e.name, e.job || "", e.on_payroll ? pay(e) : 0, docs.filter((d) => d.employee_id === e.id).map((d) => `${T(docName(d))} ${d.expires_on || ""}`.trim()).join(", ")])])
+      : csvDownload(`salaries-${month.slice(0, 7)}.csv`, [["Employee", "Job", "Basic salary", "Housing", "Transport", "Other allowance", "Bonus", "Taken off", "To receive", "Paid", "Notes"],
+        ...rows.filter((x) => x.p).map(({ e, p }) => [e.name, e.job || "", p.salary, p.housing, p.transport, p.other_allowance, p.additions, p.deductions, p.net, p.paid_amount, p.notes || ""])]));
   };
-  function employeeForm(e = {}) {
+
+  // the people who already sign in to this shop, management included
+  function loadStaff(list) {
+    const label = { owner: "Owner", manager: "Manager", supervisor: "Supervisor", accountant: "Accountant", cashier: "Cashier" };
     openModal({
-      title: e.id ? "Employee" : "New employee",
-      fields: [{ key: "name", label: "Name", value: e.name, required: true }, { key: "job", label: "Job", value: e.job }, { key: "salary", label: "Monthly salary", type: "number", step: "0.01", value: e.salary, required: true },
-        ...(e.id ? [{ key: "active", label: "Works here now", type: "checkbox", value: e.is_active }] : [])],
-      html: e.id ? `<p class="muted small">A new salary counts from the next month you add. Months already added stay as they are.</p>` : "",
+      title: "Add from my staff", wide: true, saveLabel: "Add",
+      html: `<p class="muted small">Tick the people you want a file for. Someone who takes no salary, like an owner, can have a file with salary 0.</p>
+        ${list.map((m, i) => `<div class="staffrow"><label class="check"><input type="checkbox" data-i="${i}" ${m.role === "owner" ? "" : "checked"} /> <span><b class="shop-name">${esc(m.full_name || m.email)}</b><br><span class="muted small">${label[m.role] || ""}</span></span></label>
+          <label>Basic salary<input type="number" min="0" step="0.01" data-pay="${i}" /></label></div>`).join("")}`,
       onSave: async () => {
-        const row = { name: val("name"), job: val("job"), salary: val("salary") ?? 0, ...(e.id ? { is_active: val("active") } : {}) };
-        await ask(e.id ? db.from("employees").update(row).eq("id", e.id) : db.from("employees").insert({ ...row, business_id: A.biz.id }));
+        const add = [...document.querySelectorAll("#modal-body [data-i]:checked")].map((b) => ({ m: list[b.dataset.i], s: num($("modal-body").querySelector(`[data-pay="${b.dataset.i}"]`).value || 0) }));
+        if (!add.length) throw new Error("Tick at least one person");
+        await ask(db.from("employees").insert(add.map(({ m, s }) => ({ business_id: A.biz.id, user_id: m.user_id, name: (m.full_name || m.email || "").trim().slice(0, 80), job: T(label[m.role] || ""), salary: s, on_payroll: s > 0 || m.role !== "owner" }))));
         toast("Saved"); VIEWS.salaries();
       },
     });
   }
+
+  function employeeForm(e = {}, docs = []) {
+    const mine = docs.filter((d) => d.employee_id === e.id), n = (key, label, v) => ({ key, label, type: "number", step: "0.01", value: v ?? 0 });
+    openModal({
+      title: e.id ? e.name : "New employee", wide: true,
+      fields: [{ key: "name", label: "Name", value: e.name, required: true }, { key: "job", label: "Job title", value: e.job }, { key: "phone", label: "Phone", value: e.phone, dir: "ltr" }, { key: "nationality", label: "Nationality", value: e.nationality },
+        { key: "birth", label: "Date of birth", type: "date", value: e.birth_date }, { key: "started", label: "Started work on", type: "date", value: e.started_on },
+        { key: "on", label: "Gets a salary", type: "checkbox", value: e.on_payroll ?? true }, ...(e.id ? [{ key: "active", label: "Works here now", type: "checkbox", value: e.is_active }] : []),
+        n("salary", "Basic salary", e.salary), n("housing", "Housing allowance", e.housing), n("transport", "Transport allowance", e.transport), n("other_allowance", "Other allowance", e.other_allowance)],
+      html: `<p>Each month: <b id="y-net"></b></p>${e.id ? `<p class="muted small">A new salary counts from the next month you add. Months already added stay as they are.</p>` : ""}
+        <div class="sub-h">Documents</div><div id="d-rows"></div><button type="button" class="btn ghost" id="d-add">+ Document</button>
+        <p class="muted small">Permit, insurance and ticket costs go in with “+ Cost” in Staff files, not in the salary.</p>`,
+      onSave: async () => {
+        const list = [...document.querySelectorAll("#d-rows .docrow")].map((r) => ({ id: r.dataset.id || null, kind: r.querySelector("select").value, label: r.querySelector(".lb").value.trim() || null, number: r.querySelector(".no").value.trim() || null, expires_on: r.querySelector(".ex").value || null }))
+          .filter((d) => d.id || d.number || d.expires_on || d.label);
+        const row = { name: val("name"), job: val("job"), phone: val("phone"), nationality: val("nationality"), birth_date: val("birth"), started_on: val("started"), on_payroll: val("on"), salary: val("salary") ?? 0,
+          ...Object.fromEntries(ALLOW.map((k) => [k, val(k) ?? 0])), ...(e.id ? { is_active: val("active") } : {}) };
+        if (e.id) await ask(db.from("employees").update(row).eq("id", e.id));
+        else e.id = (await ask(db.from("employees").insert({ ...row, business_id: A.biz.id }).select("id").single())).id; // kept, so saving again after an error doesn't add the person twice
+        const gone = mine.filter((d) => !list.some((x) => x.id === d.id)).map((d) => d.id);
+        if (gone.length) await ask(db.from("employee_documents").delete().in("id", gone));
+        for (const { id, ...d } of list) await ask(id ? db.from("employee_documents").update(d).eq("id", id) : db.from("employee_documents").insert({ ...d, business_id: A.biz.id, employee_id: e.id }));
+        toast("Saved"); VIEWS.salaries();
+      },
+    });
+    const add = rowsEditor("d-rows", mine, (d) => `<div class="docrow" data-id="${d.id || ""}"><label>Document type<select>${Object.entries(DOC).map(([k, v]) => `<option value="${k}" ${k === (d.kind || "national_id") ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+      <label class="lbl">Document name<input class="lb" maxlength="60" value="${esc(d.label || "")}" /></label><label>Number<input class="no" maxlength="60" dir="ltr" autocomplete="off" value="${esc(d.number || "")}" /></label>
+      <label>Expires on<input class="ex" type="date" value="${d.expires_on || ""}" /></label><button type="button" class="x" aria-label="Remove">×</button></div>`);
+    const draw = () => {
+      $("y-net").textContent = money(sum(["salary", ...ALLOW], val));
+      document.querySelectorAll("#d-rows .docrow").forEach((r) => r.querySelector(".lbl").classList.toggle("hidden", r.querySelector("select").value !== "other"));
+    };
+    $("d-add").onclick = () => { add(); draw(); };
+    $("modal-body").oninput = () => $("d-rows") && draw(); draw();
+  }
+
   function payForm({ e, p }) {
+    const n = (key, label) => ({ key, label, type: "number", step: "0.01", value: p[key] });
     openModal({
       title: `${e.name} · ${p.month.slice(0, 7)}`,
-      fields: [{ key: "salary", label: "Salary", type: "number", step: "0.01", value: p.salary, required: true }, { key: "additions", label: "Added (overtime, bonus)", type: "number", step: "0.01", value: p.additions },
-        { key: "deductions", label: "Taken off (advance, absence)", type: "number", step: "0.01", value: p.deductions }, { key: "paid", label: "Paid so far", type: "number", step: "0.01", value: p.paid_amount },
-        { key: "method", label: "Paid by", type: "select", value: p.payment_method, options: HOW.slice(0, 2) }, { key: "notes", label: "Notes", value: p.notes }],
+      fields: [n("salary", "Basic salary"), n("housing", "Housing allowance"), n("transport", "Transport allowance"), n("other_allowance", "Other allowance"), n("additions", "Bonus, overtime"), n("deductions", "Taken off (advance, absence)"),
+        { key: "paid", label: "Paid so far", type: "number", step: "0.01", value: p.paid_amount }, { key: "method", label: "Paid by", type: "select", value: p.payment_method, options: HOW.slice(0, 2) }, { key: "notes", label: "Notes", value: p.notes, full: true }],
       html: `<p>To receive: <b id="y-net"></b> <button type="button" class="btn ghost" id="y-full">Paid in full</button></p>`,
       onSave: async () => {
         if (net() < 0) throw new Error("Taken off is more than the salary");
-        await ask(db.from("payroll").update({ salary: val("salary") ?? 0, additions: val("additions") ?? 0, deductions: val("deductions") ?? 0, paid_amount: paidNow(net()), payment_method: val("method"), notes: val("notes") }).eq("id", p.id));
+        await ask(db.from("payroll").update({ ...Object.fromEntries(["salary", ...ALLOW, "additions", "deductions"].map((k) => [k, val(k) ?? 0])), paid_amount: paidNow(net()), payment_method: val("method"), notes: val("notes") }).eq("id", p.id));
         toast("Saved"); VIEWS[A.view]();
       },
     });
-    const net = () => Math.round(((val("salary") ?? 0) + (val("additions") ?? 0) - (val("deductions") ?? 0)) * 100) / 100, draw = () => ($("y-net").textContent = money(net()));
-    $("modal-body").oninput = () => $("y-net") && draw(); draw();
+    const net = () => Math.round((sum(["salary", ...ALLOW, "additions"], val) - (val("deductions") ?? 0)) * 100) / 100, draw = () => ($("y-net").textContent = money(net()));
+    $("modal-body").oninput = () => $("y-full") && draw(); draw();
     $("y-full").onclick = () => ($("f-paid").value = net());
   }
 
@@ -303,11 +394,12 @@
   // =====================================================================
   VIEWS.owed = async () => {
     const b = A.biz.id;
+    await loadPeople();
     const [pur, exp, pay, loans] = await Promise.all([ask(db.from("purchases").select("*, suppliers(name)").eq("business_id", b).neq("payment_status", "paid")), ask(db.from("expenses").select("*").eq("business_id", b).is("cancelled_at", null)),
       ask(db.from("payroll").select("*, employees(*)").eq("business_id", b)), ask(db.from("loans").select("*").eq("business_id", b).is("cancelled_at", null).order("created_at"))]);
     const rows = [
       ...pur.map((x) => ({ kind: "Supplier", who: x.suppliers?.name || "—", date: x.purchase_date, total: num(x.total), paid: num(x.paid_amount), open: () => run(() => purchaseDetail(x)) })),
-      ...exp.map((x) => ({ kind: CAT[x.category], who: x.paid_to || "", date: x.due_date || x.expense_date, total: num(x.amount), paid: num(x.paid_amount), open: () => expenseForm(x) })),
+      ...exp.map((x) => ({ kind: CAT[x.category], who: [x.paid_to, forWho(x)].filter(Boolean).join(" · "), date: x.due_date || x.expense_date, total: num(x.amount), paid: num(x.paid_amount), open: () => expenseForm(x) })),
       ...pay.map((x) => ({ kind: "Salary", who: x.employees.name, date: monthEnd(x.month), total: num(x.net), paid: num(x.paid_amount), open: () => payForm({ e: x.employees, p: x }) })),
       ...loans.map((x) => ({ kind: "Loan", who: x.owed_to, date: x.due_date || "", total: num(x.amount), paid: num(x.paid_amount), open: () => loanForm(x) })),
     ].filter((x) => x.total - x.paid > 0.004).sort((x, y) => (x.date || "9") < (y.date || "9") ? -1 : 1);

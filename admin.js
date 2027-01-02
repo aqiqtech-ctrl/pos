@@ -1112,11 +1112,14 @@ function staffForm(m = null) {
       { key: "role", label: "Role", type: "select", value: m?.role || "cashier", options: roles },
       { key: "branch", label: "Can work at", type: "select", value: m?.branch_id || "", options: branches, full: true },
       ...(m ? [{ key: "active", label: "Active", type: "checkbox", value: m.is_active }] : []),
+      ...(m?.role === "manager" && isOwner() && "can_payroll" in m ? [{ key: "payroll", label: "This manager can see salaries and staff documents", type: "checkbox", value: m.can_payroll, full: true }] : []),
     ],
     onSave: async () => {
       if (m) {
         await q(db.rpc("update_staff", { p_business_id: A.biz.id, p_user_id: m.user_id, p_role: val("role"),
           p_branch_id: val("branch"), p_is_active: val("active"), p_full_name: val("full_name") }));
+        if (val("payroll") !== undefined && val("role") === "manager" && val("payroll") !== m.can_payroll)
+          await q(db.rpc("set_payroll_access", { p_business_id: A.biz.id, p_user_id: m.user_id, p_on: val("payroll") }));
         toast("Saved");
       } else {
         const res = await q(db.rpc("add_staff", { p_business_id: A.biz.id, p_email: val("email"), p_role: val("role"),

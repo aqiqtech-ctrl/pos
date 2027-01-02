@@ -965,7 +965,6 @@ Run 25_accounting.sql and 26_staff_files.sql in Supabase first. | Exécutez d'ab
 HR | RH | RR. HH. | الموارد البشرية
 Payroll | Paie | Nómina | الرواتب
 Benefits | Avantages | Beneficios | المزايا
-Changes | Modifications | Cambios | التغييرات
 Staff housing | Logement du personnel | Vivienda del personal | سكن الموظفين
 + Staff housing cost | + Coût du logement | + Coste de vivienda | + تكلفة السكن
 Not given | Non fourni | No se da | لا يوجد
@@ -987,28 +986,13 @@ Remove this person? A file with salaries or costs is kept and marked as left. An
 Marked as left. Past months stay as they are. | Marqué comme parti. Les mois passés ne changent pas. | Marcado como que se fue. Los meses pasados no cambian. | سُجّل أنه غادر العمل. الأشهر السابقة تبقى كما هي.
 File erased | Dossier effacé | Ficha borrada | حُذف الملف
 Staff member not found | Employé introuvable | Empleado no encontrado | الموظف غير موجود
-Last change | Dernière modification | Último cambio | آخر تغيير
-Last day | Dernier jour | Último día | آخر يوم عمل
-Changed by | Modifié par | Cambiado por | غيّره
-Everyone | Tout le monde | Todos | الجميع
-No changes yet. | Aucune modification. | Aún no hay cambios. | لا توجد تغييرات بعد.
-The last 500 changes. Nobody can edit or erase this list, and document numbers show only their last 3 characters. | Les 500 dernières modifications. Personne ne peut modifier ni effacer cette liste, et les numéros de documents ne montrent que leurs 3 derniers caractères. | Los últimos 500 cambios. Nadie puede editar ni borrar esta lista, y los números de documentos solo muestran sus 3 últimos caracteres. | آخر 500 تغيير. لا يمكن لأحد تعديل هذه القائمة أو حذفها، وأرقام الوثائق تظهر بآخر 3 خانات فقط.
-Staff file added | Dossier ajouté | Ficha añadida | أُضيف ملف موظف
-Staff file changed | Dossier modifié | Ficha cambiada | عُدّل ملف الموظف
-Staff file removed | Dossier supprimé | Ficha eliminada | حُذف ملف الموظف
-Salary added | Salaire ajouté | Salario añadido | أُضيف راتب
-Salary changed | Salaire modifié | Salario cambiado | عُدّل الراتب
-Document added | Document ajouté | Documento añadido | أُضيفت وثيقة
-Document changed | Document modifié | Documento cambiado | عُدّلت وثيقة
-Document removed | Document supprimé | Documento eliminado | حُذفت وثيقة
-Cost added | Coût ajouté | Coste añadido | أُضيفت تكلفة
-Cost changed | Coût modifié | Coste cambiado | عُدّلت تكلفة
 Run 25_accounting.sql, 26_staff_files.sql and 27_hr.sql in Supabase first. | Exécutez d'abord 25_accounting.sql, 26_staff_files.sql et 27_hr.sql dans Supabase. | Ejecute primero 25_accounting.sql, 26_staff_files.sql y 27_hr.sql en Supabase. | شغّل ملفات 25_accounting.sql و 26_staff_files.sql و 27_hr.sql في Supabase أولًا.
 `;
 
 // ---------- texts with a name or a number inside: [English, French, Spanish, Arabic] ----------
 // $1 is copied as it is; ~1 is translated too.
 const PATTERNS = [
+  [/^Updated on (.+?)(?: by (.+))?$/, (m) => `Modifié le ${m[1]}${m[2] ? ` par ${m[2]}` : ""}`, (m) => `Actualizado el ${m[1]}${m[2] ? ` por ${m[2]}` : ""}`, (m) => `آخر تحديث ${m[1]}${m[2] ? ` بواسطة ${m[2]}` : ""}`],
   [/^Copy (\d+) monthly bills as unpaid\? You can correct the amounts after\.$/, "Copier $1 facture(s) mensuelle(s) comme non payées ? Vous pourrez corriger les montants ensuite.", "¿Copiar $1 factura(s) mensual(es) como no pagadas? Después puede corregir los importes.", "نسخ الفواتير الشهرية ($1) كغير مدفوعة؟ يمكنك تصحيح المبالغ بعدها."],
   [/^Refund order #(\d+)$/, "Rembourser la commande n° $1", "Devolver el pedido n.º $1", "استرجاع الطلب رقم $1"],
   [/^Order #(\d+) refunded$/, "Commande n° $1 remboursée", "Pedido n.º $1 devuelto", "تم استرجاع الطلب رقم $1"],

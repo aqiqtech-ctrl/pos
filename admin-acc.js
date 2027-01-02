@@ -253,7 +253,7 @@
   }
 
   // =====================================================================
-  //  HR: payroll, benefits, staff files, and who changed what
+  //  HR: payroll, benefits and staff files
   // =====================================================================
   const ALLOW = ["housing", "transport", "other_allowance"], allow = (x) => sum(ALLOW, (k) => x[k]), pay = (e) => num(e.salary) + allow(e);
   const SOON = 60; // days
@@ -283,27 +283,21 @@
       .sort((x, y) => y.e.is_active - x.e.is_active), open = payroll ? rows.filter((x) => !x.p) : [];
     $("main").innerHTML = head("HR", `<button class="btn" id="y-export">Export Excel (CSV)</button>${fresh.length ? `<button class="btn ${people.length ? "" : "primary"}" id="y-load">Add from my staff</button>` : ""}<button class="btn" id="y-add">+ Employee</button>
         ${open.length ? `<button class="btn primary" id="y-open">Add this month's salaries</button>` : ""}`) + `
-      <div class="tabs">${[["pay", "Payroll"], ["benefits", "Benefits"], ["files", "Staff files"], ["changes", "Changes"]].map(([k, v]) => `<button data-t="${k}" class="${k === tab ? "on" : ""}">${v}</button>`).join("")}</div>
-      ${due.length && tab !== "changes" ? `<div class="panel" style="margin-bottom:16px;border-color:var(--warn)"><h3>Documents to renew</h3>${due.map((d) => `<div style="padding:3px 0"><b class="shop-name">${esc(people.find((e) => e.id === d.employee_id).name)}</b> · <span>${esc(docName(d))}</span> · <span dir="ltr">${d.expires_on}</span> ${expiry(d.expires_on)}</div>`).join("")}</div>` : ""}
+      <div class="tabs">${[["pay", "Payroll"], ["benefits", "Benefits"], ["files", "Staff files"]].map(([k, v]) => `<button data-t="${k}" class="${k === tab ? "on" : ""}">${v}</button>`).join("")}</div>
+      ${due.length ? `<div class="panel" style="margin-bottom:16px;border-color:var(--warn)"><h3>Documents to renew</h3>${due.map((d) => `<div style="padding:3px 0"><b class="shop-name">${esc(people.find((e) => e.id === d.employee_id).name)}</b> · <span>${esc(docName(d))}</span> · <span dir="ltr">${d.expires_on}</span> ${expiry(d.expires_on)}</div>`).join("")}</div>` : ""}
       ${payroll ? `<div class="filters">${monthPick("x-month", month)}</div>
       <div class="kpis"><div class="kpi"><div class="l">Salaries</div><div class="v">${cur(sum(pays, (p) => p.net))}</div></div><div class="kpi"><div class="l">Paid</div><div class="v">${cur(sum(pays, (p) => p.paid_amount))}</div></div>
         <div class="kpi"><div class="l">Still to pay</div><div class="v">${cur(sum(pays, (p) => p.net - p.paid_amount))}</div></div></div>` : ""}<div id="y-body"></div>`;
-    document.querySelectorAll("#main .tabs button").forEach((b) => (b.onclick = () => { tab = b.dataset.t; logOf = ""; run(VIEWS.hr); }));
+    document.querySelectorAll("#main .tabs button").forEach((b) => (b.onclick = () => { tab = b.dataset.t; run(VIEWS.hr); }));
     const who = { label: "Employee", html: (x) => `<b class="shop-name">${esc(x.e.name)}</b>${x.e.job ? `<div class="muted small">${esc(x.e.job)}</div>` : ""}` }, now = (x) => x.p || x.e;
     const fileOf = (id) => employeeForm(people.find((e) => e.id === id), docs, me);
     let sheet;
-    if (tab === "changes") {
-      sheet = await drawChanges();
-    } else if (files) {
-      const last = {};
-      (await hrLog()).forEach((l) => (last[logWho(l)] ||= l));
+    if (files) {
       $("y-body").innerHTML = table([who, { label: "Documents", html: (x) => docs.filter((d) => d.employee_id === x.e.id).map((d) => `<div class="small"><span>${esc(docName(d))}</span> ${d.expires_on ? `<span class="muted" dir="ltr">${d.expires_on}</span> ${expiry(d.expires_on)}` : ""}</div>`).join("") || "—" },
         { label: "Status", html: (x) => (x.e.is_active ? pill("Active", "ok") : `${pill("Left")} <span class="muted small" dir="ltr">${x.e.left_on || ""}</span>`) },
-        { label: "Last change", html: (x) => (last[x.e.id] ? `<span class="shop-name">${esc(byName(last[x.e.id]))}</span><div class="muted small" dir="auto">${when(last[x.e.id])}</div>` : "—") },
-        { label: "", act: true, html: (x) => `<button class="btn" data-e="${x.e.id}">Edit</button> <button class="btn ghost" data-h="${x.e.id}">Changes</button>` },
+        { label: "", act: true, html: (x) => `<button class="btn" data-e="${x.e.id}">Edit</button>` },
       ], rows, { onRow: true, empty: "No staff files yet. Press “Add from my staff” or “+ Employee”." });
       bindRows($("y-body"), rows, (x) => fileOf(x.e.id));
-      $("y-body").querySelectorAll("[data-h]").forEach((b) => (b.onclick = () => { logOf = b.dataset.h; tab = "changes"; run(VIEWS.hr); }));
       sheet = () => csvDownload(`staff-${today()}.csv`, [["Employee", "Job", "Status", "Documents"], ...rows.map(({ e }) => [e.name, e.job || "", T(e.is_active ? "Active" : "Left"), docs.filter((d) => d.employee_id === e.id).map((d) => `${T(docName(d))} ${d.expires_on || ""}`.trim()).join(", ")])]);
     } else if (tab === "benefits") {
       const year = today().slice(0, 4), kinds = ["permits", "insurance", "social", "tickets", "benefits"];
@@ -345,42 +339,13 @@
     });
   };
 
-  // ---------- who changed what ----------
-  let logOf = ""; // one person's changes, or everyone's
-  const byName = (l) => l.by_name || T("Not known");
-  const when = (l) => new Date(l.changed_at).toLocaleString(Lang.locale(), { timeZone: RZ, dateStyle: "medium", timeStyle: "short" });
-  const logWho = (l) => (l.kind === "employees" ? l.row_id : (l.now || l.was).employee_id);
-  const hrLog = (id) => {
-    let x = db.from("money_log").select("*").eq("business_id", A.biz.id).in("kind", ["employees", "payroll", "employee_documents", "expenses"]).or("kind.neq.expenses,now->>employee_id.not.is.null");
-    if (id) x = x.or(`row_id.eq.${id},now->>employee_id.eq.${id},was->>employee_id.eq.${id}`);
-    return ask(x.order("id", { ascending: false }).limit(500)).then((l) => l.filter((r) => logWho(r)));
-  };
-  const FIELD = { name: "Name", job: "Job title", phone: "Phone", nationality: "Nationality", birth_date: "Date of birth", started_on: "Started work on", left_on: "Last day", on_payroll: "Gets a salary", is_active: "Works here now",
-    salary: "Basic salary", housing: "Housing allowance", transport: "Transport allowance", other_allowance: "Other allowance", housing_kind: "Housing", transport_kind: "Transport", additions: "Bonus, overtime", deductions: "Taken off",
-    net: "To receive", paid_amount: "Paid so far", payment_method: "Paid by", notes: "Notes", kind: "Document type", label: "Document name", number: "Number", expires_on: "Expires on",
-    category: "Kind", paid_to: "Paid to", amount: "Amount", expense_date: "Bill date", covers_months: "It covers", due_date: "Pay before", cancelled_at: "Cancelled", employee_id: "Employee" };
-  const MONEY = ["salary", "housing", "transport", "other_allowance", "additions", "deductions", "net", "paid_amount", "amount"];
-  const say = (k, v) => v === null || v === undefined || v === "" ? "—" : typeof v === "boolean" ? T(v ? "Yes" : "No") : MONEY.includes(k) ? money(v) : T(/_kind$/.test(k) ? GIVEN[v] : k === "kind" ? DOC[v] : k === "category" ? CAT[v]
-    : k === "payment_method" ? PAY[v] : k === "covers_months" ? COVERS.find((c) => c[0] === v)[1] : k === "cancelled_at" ? "Yes" : k === "employee_id" ? people.find((e) => e.id === v)?.name || "—" : String(v));
-  const TITLE = { employees: ["Staff file added", "Staff file changed", "Staff file removed"], payroll: ["Salary added", "Salary changed"], employee_documents: ["Document added", "Document changed", "Document removed"], expenses: ["Cost added", "Cost changed"] };
-  const logTitle = (l) => TITLE[l.kind][!l.was ? 0 : l.now ? 1 : 2];
-  const logAbout = (l) => { const x = l.now || l.was; return l.kind === "payroll" ? x.month.slice(0, 7) : l.kind === "employee_documents" ? T((x.kind === "other" && x.label) || DOC[x.kind]) : l.kind === "expenses" ? T(CAT[x.category]) : ""; };
-  const logLines = (l) => { // what it was, and what it is now
-    const a = l.was || {}, b = l.now;
-    if (!b) return [];
-    const keys = Object.keys(FIELD).filter((k) => k in b && (l.was ? JSON.stringify(a[k] ?? null) !== JSON.stringify(b[k] ?? null) || (k === "number" && b.number_changed) : l.kind === "payroll" ? k === "net" : l.kind === "expenses" ? k === "amount" : false));
-    return keys.map((k) => [FIELD[k], l.was ? say(k, a[k]) : null, say(k, b[k])]);
-  };
-  async function drawChanges() {
-    const log = await hrLog(logOf), gone = {};
-    log.forEach((l) => { if (l.kind === "employees") gone[l.row_id] ||= (l.now || l.was).name; });
-    const whose = (l) => people.find((e) => e.id === logWho(l))?.name || gone[logWho(l)] || "—";
-    $("y-body").innerHTML = `<div class="filters"><select id="h-who" aria-label="Employee"><option value="">Everyone</option>${people.map((e) => `<option value="${e.id}" ${e.id === logOf ? "selected" : ""}>${esc(e.name)}</option>`).join("")}</select></div>` + table([
-      { label: "Date", html: (l) => `<span dir="auto">${when(l)}</span>` }, { label: "Changed by", html: (l) => `<b class="shop-name">${esc(byName(l))}</b>` }, { label: "Employee", html: (l) => `<span class="shop-name">${esc(whose(l))}</span>` },
-      { label: "What changed", html: (l) => `<b>${logTitle(l)}</b>${logAbout(l) ? ` · <span>${esc(logAbout(l))}</span>` : ""}${logLines(l).map(([f, a, b]) => `<div class="small chg"><span class="muted">${f}</span> <span class="shop-name">${a === null ? "" : `<s class="muted">${esc(a)}</s> ${["ar", "ur"].includes(Lang.cur) ? "←" : "→"} `}${esc(b)}</span></div>`).join("")}` },
-    ], log, { empty: "No changes yet." }) + `<p class="muted small">The last 500 changes. Nobody can edit or erase this list, and document numbers show only their last 3 characters.</p>`;
-    $("h-who").onchange = () => { logOf = $("h-who").value; run(VIEWS.hr); };
-    return () => csvDownload(`hr-changes-${today()}.csv`, [["Date", "Changed by", "Employee", "What changed"], ...log.map((l) => [when(l), byName(l), whose(l), [T(logTitle(l)), logAbout(l), ...logLines(l).map(([f, a, b]) => `${T(f)}: ${a === null ? "" : a + " → "}${b}`)].filter(Boolean).join(" · ")])]);
+  // the last change to a staff file or its documents. The database keeps every change (money_log); the page shows the last one
+  async function lastUpdate(id) {
+    const [l] = await ask(db.from("money_log").select("changed_at, by_name").eq("business_id", A.biz.id).in("kind", ["employees", "employee_documents"])
+      .or(`row_id.eq.${id},now->>employee_id.eq.${id},was->>employee_id.eq.${id}`).order("id", { ascending: false }).limit(1));
+    if (!l) return "";
+    const d = new Date(l.changed_at), f = (o) => d.toLocaleString(Lang.locale(), { timeZone: RZ, ...o });
+    return `Updated on ${f({ dateStyle: "medium" })}, ${f({ timeStyle: "short" })}` + (l.by_name ? ` by ${l.by_name.split("@")[0]}` : ""); // a name, or the start of the email
   }
 
   // the people who already sign in to this shop, management included
@@ -438,9 +403,13 @@
     };
     $("d-add").onclick = () => { add(); draw(); };
     $("modal-body").oninput = () => $("d-rows") && draw(); draw();
-    if (!e.id || own || !e.is_active) return;
+    if (!e.id) return;
+    const note = document.createElement("p"); note.className = "muted small"; note.id = "y-upd"; note.style.marginTop = "14px";
+    $("modal-body").append(note);
+    lastUpdate(e.id).then((t) => (note.textContent = t), () => {});
+    if (own || !e.is_active) return;
     const b = document.createElement("button"); b.type = "button"; b.className = "btn ghost"; b.style.color = "var(--danger)"; b.textContent = "Remove from staff";
-    $("modal-body").append(b);
+    note.before(b);
     b.onclick = () => run(async () => {
       if (!confirm("Remove this person? A file with salaries or costs is kept and marked as left. An unused file is erased.")) return;
       const how = await ask(db.rpc("hr_remove", { p_employee_id: e.id, p_left_on: today() }));

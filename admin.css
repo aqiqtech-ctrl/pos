@@ -118,4 +118,4 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .docrow .x { width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; color: var(--danger); font-weight: 700; }
 .staffrow { display: grid; grid-template-columns: 1fr 150px; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
 @media (max-width: 560px) { .docrow { grid-template-columns: 1fr 1fr; } .docrow .x { justify-self: end; } }
-html:lang(ar) .chg { unicode-bidi: plaintext; } /* an Arabic line reads from the right, numbers included */
+html:lang(ar) .chg { direction: rtl; text-align: right; } /* an Arabic line reads from the right, numbers included */

@@ -19,7 +19,7 @@ const qty = (n) => Number(n || 0).toLocaleString("en-US", { maximumFractionDigit
 const isOwner = () => A.member?.role === "owner";
 // the accountant's panel: for an accountant always, for an owner or manager who chose "Accountant"
 const isAcc = () => A.member?.role === "accountant" || (ROLE_VIEWS[A.member?.role] && store.get("pos_mode") === "accountant");
-const ACC_VIEWS = ["money", "orders", "products", "usage", "purchases", "prices", "expenses", "salaries", "owed", "sessions"]; // admin-acc.js
+const ACC_VIEWS = ["money", "orders", "products", "usage", "purchases", "prices", "expenses", "hr", "owed", "sessions"]; // admin-acc.js
 // which portal sections each role sees (the database enforces the same rules)
 const ROLE_VIEWS = {
   owner:      ["dashboard", "orders", "sessions", "menu", "inventory", "purchases", "branches", "staff", "receipt", "settings"],
@@ -1112,7 +1112,7 @@ function staffForm(m = null) {
       { key: "role", label: "Role", type: "select", value: m?.role || "cashier", options: roles },
       { key: "branch", label: "Can work at", type: "select", value: m?.branch_id || "", options: branches, full: true },
       ...(m ? [{ key: "active", label: "Active", type: "checkbox", value: m.is_active }] : []),
-      ...(m?.role === "manager" && isOwner() && "can_payroll" in m ? [{ key: "payroll", label: "This manager can see salaries and staff documents", type: "checkbox", value: m.can_payroll, full: true }] : []),
+      ...(m?.role === "manager" && isOwner() && "can_payroll" in m ? [{ key: "payroll", label: "This manager looks after HR: salaries and staff files", type: "checkbox", value: m.can_payroll, full: true }] : []),
     ],
     onSave: async () => {
       if (m) {

@@ -962,6 +962,48 @@ Salaries and staff documents are private. The owner can allow a manager to see t
 This manager can see salaries and staff documents | Ce gérant peut voir les salaires et les documents du personnel | Este gerente puede ver los salarios y documentos del personal | يمكن لهذا المدير رؤية الرواتب ووثائق الموظفين
 Only the owner can do this | Seul le propriétaire peut le faire | Solo el propietario puede hacerlo | هذا الإجراء للمالك فقط
 Run 25_accounting.sql and 26_staff_files.sql in Supabase first. | Exécutez d'abord 25_accounting.sql et 26_staff_files.sql dans Supabase. | Ejecute primero 25_accounting.sql y 26_staff_files.sql en Supabase. | شغّل ملفي 25_accounting.sql و 26_staff_files.sql في Supabase أولًا.
+HR | RH | RR. HH. | الموارد البشرية
+Payroll | Paie | Nómina | الرواتب
+Benefits | Avantages | Beneficios | المزايا
+Changes | Modifications | Cambios | التغييرات
+Staff housing | Logement du personnel | Vivienda del personal | سكن الموظفين
++ Staff housing cost | + Coût du logement | + Coste de vivienda | + تكلفة السكن
+Not given | Non fourni | No se da | لا يوجد
+Paid as an amount | Payé en montant | Pagado como importe | يُدفع كمبلغ
+Included in the basic salary | Inclus dans le salaire de base | Incluido en el salario base | مشمول في الراتب الأساسي
+Provided by the shop | Fourni par le magasin | Lo da la tienda | يوفره المحل
+Housing provided | Logement fourni | Vivienda incluida por la tienda | السكن من المحل
+Permits | Permis | Permisos | الإقامة ورخصة العمل
+Insurance | Assurance | Seguro | التأمين
+Tickets | Billets | Billetes | التذاكر
+Costs of this year. They are expenses of the shop and are never taken from the salary. | Coûts de cette année. Ce sont des dépenses du magasin, jamais retirées du salaire. | Costes de este año. Son gastos de la tienda y nunca se descuentan del salario. | تكاليف هذا العام. هي مصروفات على المحل ولا تُخصم من الراتب.
+The rent of a shared room goes here once, for everyone who lives in it. | Le loyer d'une chambre partagée s'ajoute ici une fois, pour tous ceux qui y vivent. | El alquiler de una habitación compartida va aquí una vez, para todos los que viven en ella. | إيجار الغرفة المشتركة يُسجَّل هنا مرة واحدة لكل من يسكنها.
+The shop gives the housing, so nothing is added to the salary. Write its rent once in Benefits, “+ Staff housing cost”. | Le magasin fournit le logement, rien n'est ajouté au salaire. Notez son loyer une fois dans Avantages, « + Coût du logement ». | La tienda da la vivienda, así que no se suma nada al salario. Anote su alquiler una vez en Beneficios, «+ Coste de vivienda». | السكن من المحل، فلا يُضاف شيء إلى الراتب. سجّل إيجاره مرة واحدة في المزايا، «+ تكلفة السكن».
+Permit, insurance and ticket costs go in with “+ Cost” in Benefits, not in the salary. | Les frais de permis, d'assurance et de billets s'ajoutent avec « + Coût » dans Avantages, pas dans le salaire. | Los costes de permisos, seguro y billetes se añaden con «+ Coste» en Beneficios, no en el salario. | رسوم الإقامة والتأمين والتذاكر تُضاف من «+ تكلفة» في المزايا، وليس ضمن الراتب.
+This manager looks after HR: salaries and staff files | Ce gérant s'occupe des RH : salaires et dossiers | Este gerente lleva RR. HH.: salarios y fichas | هذا المدير مسؤول عن الموارد البشرية: الرواتب وملفات الموظفين
+Only the owner can change your own file | Seul le propriétaire peut modifier votre propre dossier | Solo el propietario puede cambiar su propia ficha | المالك فقط يمكنه تعديل ملفك أنت
+Remove from staff | Retirer du personnel | Quitar del personal | إزالة من الموظفين
+Remove this person? A file with salaries or costs is kept and marked as left. An unused file is erased. | Retirer cette personne ? Un dossier avec des salaires ou des coûts est conservé et marqué comme parti. Un dossier inutilisé est effacé. | ¿Quitar a esta persona? Una ficha con salarios o costes se conserva y se marca como que se fue. Una ficha sin usar se borra. | إزالة هذا الشخص؟ الملف الذي فيه رواتب أو تكاليف يبقى ويُسجَّل أنه غادر، والملف غير المستخدم يُحذف.
+Marked as left. Past months stay as they are. | Marqué comme parti. Les mois passés ne changent pas. | Marcado como que se fue. Los meses pasados no cambian. | سُجّل أنه غادر العمل. الأشهر السابقة تبقى كما هي.
+File erased | Dossier effacé | Ficha borrada | حُذف الملف
+Staff member not found | Employé introuvable | Empleado no encontrado | الموظف غير موجود
+Last change | Dernière modification | Último cambio | آخر تغيير
+Last day | Dernier jour | Último día | آخر يوم عمل
+Changed by | Modifié par | Cambiado por | غيّره
+Everyone | Tout le monde | Todos | الجميع
+No changes yet. | Aucune modification. | Aún no hay cambios. | لا توجد تغييرات بعد.
+The last 500 changes. Nobody can edit or erase this list, and document numbers show only their last 3 characters. | Les 500 dernières modifications. Personne ne peut modifier ni effacer cette liste, et les numéros de documents ne montrent que leurs 3 derniers caractères. | Los últimos 500 cambios. Nadie puede editar ni borrar esta lista, y los números de documentos solo muestran sus 3 últimos caracteres. | آخر 500 تغيير. لا يمكن لأحد تعديل هذه القائمة أو حذفها، وأرقام الوثائق تظهر بآخر 3 خانات فقط.
+Staff file added | Dossier ajouté | Ficha añadida | أُضيف ملف موظف
+Staff file changed | Dossier modifié | Ficha cambiada | عُدّل ملف الموظف
+Staff file removed | Dossier supprimé | Ficha eliminada | حُذف ملف الموظف
+Salary added | Salaire ajouté | Salario añadido | أُضيف راتب
+Salary changed | Salaire modifié | Salario cambiado | عُدّل الراتب
+Document added | Document ajouté | Documento añadido | أُضيفت وثيقة
+Document changed | Document modifié | Documento cambiado | عُدّلت وثيقة
+Document removed | Document supprimé | Documento eliminado | حُذفت وثيقة
+Cost added | Coût ajouté | Coste añadido | أُضيفت تكلفة
+Cost changed | Coût modifié | Coste cambiado | عُدّلت تكلفة
+Run 25_accounting.sql, 26_staff_files.sql and 27_hr.sql in Supabase first. | Exécutez d'abord 25_accounting.sql, 26_staff_files.sql et 27_hr.sql dans Supabase. | Ejecute primero 25_accounting.sql, 26_staff_files.sql y 27_hr.sql en Supabase. | شغّل ملفات 25_accounting.sql و 26_staff_files.sql و 27_hr.sql في Supabase أولًا.
 `;
 
 // ---------- texts with a name or a number inside: [English, French, Spanish, Arabic] ----------

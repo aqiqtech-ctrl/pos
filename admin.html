@@ -32,6 +32,7 @@
       <div class="side-biz" id="side-biz"></div>
       <button type="button" class="btn side-switch hidden" id="btn-switch-top">⇄ Switch store</button>
       <nav id="nav">
+        <a data-view="money" class="hidden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M6 21V10M11 21V4M16 21v-8M20 21v-5"/></svg>Money</a>
         <a data-view="dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Dashboard</a>
         <a data-view="orders"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>Orders</a>
         <a data-view="alerts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21h4"/></svg>Alerts <span class="badge hidden">0</span></a>
@@ -40,6 +41,12 @@
         <a data-view="emenu"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M10 7h4M10 11h4M11 18h2"/></svg>E-menu</a>
         <a data-view="inventory"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9"/></svg>Inventory</a>
         <a data-view="purchases"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h12v11H2zM14 10h4l4 4v3h-8"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></svg>Suppliers &amp; purchases</a>
+        <a data-view="products" class="hidden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h6M18 14v6M15 17h6"/></svg>Items &amp; profit</a>
+        <a data-view="usage" class="hidden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9"/></svg>Stock &amp; usage</a>
+        <a data-view="prices" class="hidden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M7 7h7a3 3 0 0 1 0 6H9a3 3 0 0 0 0 6h8"/></svg>Supplier prices</a>
+        <a data-view="expenses" class="hidden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v17l-3-2-3 2-2-2-2 2-3-2-3 2zM8 9h8M8 13h5"/></svg>Expenses</a>
+        <a data-view="salaries" class="hidden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M19 8v6M16 11h6"/></svg>Salaries</a>
+        <a data-view="owed" class="hidden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v6M12 16v1"/></svg>What we owe</a>
         <a data-view="branches"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v11h16V10M3 10l2-6h14l2 6zM10 21v-6h4v6"/></svg>Branches</a>
         <a data-view="staff"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M18 15c3 1 4 3 4 6"/></svg>Staff</a>
         <a data-view="receipt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V3h10v5M7 17H3V8h18v9h-4M7 14h10v7H7z"/></svg>Receipt design</a>
@@ -47,6 +54,7 @@
       </nav>
       <div class="side-foot">
         <a href="index.html" class="btn ghost block" id="btn-cashier">Open cashier</a>
+        <button class="btn ghost block hidden" id="btn-mode"></button>
         <button class="btn ghost block js-theme">🌙 Dark</button>
         <button class="btn ghost block hidden js-install">⬇ Install app</button>
         <button class="btn ghost block" id="btn-logout">Sign out</button>
@@ -79,6 +87,7 @@
   <script src="receipt.js"></script>
   <script src="admin.js"></script>
   <script src="admin-menu.js"></script>
+  <script src="admin-acc.js"></script>
   <script src="emenu-link.js"></script>
   <script src="admin-emenu.js"></script>
   <script src="alerts.js"></script>

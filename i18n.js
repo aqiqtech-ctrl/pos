@@ -776,11 +776,141 @@ Download QR | Télécharger le QR | Descargar QR | تنزيل رمز QR
 Print QR | Imprimer le QR | Imprimir QR | طباعة رمز QR
 Send the link on WhatsApp or Instagram, or put the QR code on the tables. Each branch has its own. | Envoyez le lien par WhatsApp ou Instagram, ou placez le code QR sur les tables. Chaque magasin a le sien. | Envíe el enlace por WhatsApp o Instagram, o ponga el código QR en las mesas. Cada sucursal tiene el suyo. | أرسل الرابط عبر واتساب أو إنستغرام، أو ضع رمز QR على الطاولات. لكل فرع رابطه.
 Are you sure? This payment will have no order in Aqiq POS. | Êtes-vous sûr ? Ce paiement n'aura pas de commande dans Aqiq POS. | ¿Está seguro? Este pago no tendrá pedido en Aqiq POS. | هل أنت متأكد؟ لن يكون لهذه العملية طلب في Aqiq POS.
++ Employee | + Employé | + Empleado | + موظف
++ Expense | + Dépense | + Gasto | + مصروف
++ Loan | + Prêt | + Préstamo | + قرض
+A bill that covers months is counted over those months, from the first day of its month. | Une facture qui couvre plusieurs mois est répartie sur ces mois, dès le premier jour de son mois. | Una factura que cubre varios meses se reparte entre esos meses, desde el primer día de su mes. | الفاتورة التي تغطي أشهرًا تُوزَّع على تلك الأشهر، من أول يوم في شهرها.
+A loan is money to pay back. It isn't counted as a cost in Money. | Un prêt est de l'argent à rembourser. Il n'est pas compté comme un coût dans Finances. | Un préstamo es dinero por devolver. No cuenta como coste en Finanzas. | القرض مبلغ يجب سداده، ولا يُحسب ضمن التكاليف في صفحة المالية.
+A new salary counts from the next month you add. Months already added stay as they are. | Un nouveau salaire compte à partir du prochain mois ajouté. Les mois déjà ajoutés ne changent pas. | Un salario nuevo cuenta desde el próximo mes que añada. Los meses ya añadidos no cambian. | الراتب الجديد يُحسب من الشهر التالي الذي تضيفه، والأشهر المضافة تبقى كما هي.
+Accountant — money and reports only | Comptable : finances et rapports seulement | Contable: solo finanzas e informes | محاسب — المالية والتقارير فقط
+Add this month's salaries | Ajouter les salaires de ce mois | Añadir los salarios de este mes | إضافة رواتب هذا الشهر
+Add your employees first. They don't need a login. | Ajoutez d'abord vos employés. Ils n'ont pas besoin de compte. | Añada primero a sus empleados. No necesitan cuenta. | أضف الموظفين أولًا، ولا يحتاجون إلى حساب دخول.
+Added (overtime, bonus) | Ajouté (heures sup., prime) | Añadido (horas extra, prima) | إضافة (عمل إضافي، مكافأة)
+Added as unpaid | Ajoutés comme non payés | Añadidos como no pagados | أُضيفت كغير مدفوعة
+All costs | Tous les coûts | Todos los costes | كل التكاليف
+All my shops | Tous mes magasins | Todas mis tiendas | كل محلاتي
+Bank and card fees | Frais bancaires et de carte | Comisiones bancarias y de tarjeta | رسوم البنك والبطاقات
+Bill date | Date de la facture | Fecha de la factura | تاريخ الفاتورة
+Bought | Acheté | Comprado | المشترى
+Cancel this entry | Annuler cette ligne | Cancelar este registro | إلغاء هذا القيد
+Cancel this entry? It stays in the list but no longer counts. | Annuler cette ligne ? Elle reste dans la liste mais ne compte plus. | ¿Cancelar este registro? Sigue en la lista pero ya no cuenta. | إلغاء هذا القيد؟ سيبقى في القائمة لكنه لن يُحسب.
+Cancelled orders | Commandes annulées | Pedidos cancelados | الطلبات الملغاة
+Card in the shop | Carte au magasin | Tarjeta en la tienda | بطاقة في المحل
+Cheapest | Le moins cher | El más barato | الأرخص
+Cleaning and supplies | Nettoyage et fournitures | Limpieza y suministros | تنظيف ومستلزمات
+Compare with | Comparer avec | Comparar con | مقارنة مع
+Compared period | Période comparée | Periodo comparado | فترة المقارنة
+Copied | Copié | Copiado | تم النسخ
+Copy last month's bills | Copier les factures du mois dernier | Copiar las facturas del mes pasado | نسخ فواتير الشهر الماضي
+Cost not known | Coût inconnu | Coste desconocido | التكلفة غير معروفة
+Cost of one | Coût unitaire | Coste de uno | تكلفة الحبة
+Cost of what was used | Coût de ce qui a été utilisé | Coste de lo usado | تكلفة المستهلك
+Costs the most first | Les plus coûteux d'abord | Los más costosos primero | الأعلى تكلفة أولًا
+Covers | Couvre | Cubre | يغطي
+Electricity | Électricité | Electricidad | الكهرباء
+Employee | Employé | Empleado | موظف
+Expense | Dépense | Gasto | مصروف
+Expenses | Dépenses | Gastos | المصروفات
+Government fees | Frais administratifs | Tasas del gobierno | رسوم حكومية
+In stock now | En stock maintenant | En existencias ahora | في المخزون الآن
+Internet and phone | Internet et téléphone | Internet y teléfono | الإنترنت والهاتف
+It covers | Elle couvre | Cubre | المدة التي يغطيها
+Items & profit | Articles et bénéfice | Productos y beneficio | الأصناف والأرباح
+Job | Poste | Puesto | الوظيفة
+Kind | Type | Tipo | النوع
+Last bought | Dernier achat | Última compra | آخر شراء
+Last month has no monthly bills that are missing here | Le mois dernier n'a aucune facture mensuelle manquante ici | El mes pasado no tiene facturas mensuales que falten aquí | لا توجد فواتير شهرية في الشهر الماضي ناقصة هنا
+Last price | Dernier prix | Último precio | آخر سعر
+Late | En retard | Atrasado | متأخر
+Least ordered first | Les moins commandés d'abord | Los menos pedidos primero | الأقل طلبًا أولًا
+Least profit first | Les moins rentables d'abord | Los menos rentables primero | الأقل ربحًا أولًا
+Loan | Prêt | Préstamo | قرض
+Loans | Prêts | Préstamos | القروض
+Lowest | Le plus bas | El más bajo | أقل سعر
+Maintenance | Entretien | Mantenimiento | الصيانة
+Margin | Marge | Margen | هامش الربح
+Marketing | Marketing | Marketing | التسويق
+Money | Finances | Finanzas | المالية
+Month | Mois | Mes | الشهر
+Monthly salary | Salaire mensuel | Salario mensual | الراتب الشهري
+Most money in stock first | Plus forte valeur en stock d'abord | Mayor valor en existencias primero | الأعلى قيمة في المخزون أولًا
+Most ordered first | Les plus commandés d'abord | Los más pedidos primero | الأكثر طلبًا أولًا
+Most profit first | Les plus rentables d'abord | Los más rentables primero | الأكثر ربحًا أولًا
+Most waste first | Plus de pertes d'abord | Más merma primero | الأكثر هدرًا أولًا
+New employee | Nouvel employé | Nuevo empleado | موظف جديد
+New expense | Nouvelle dépense | Nuevo gasto | مصروف جديد
+New loan | Nouveau prêt | Nuevo préstamo | قرض جديد
+No costs are written in this period yet. | Aucun coût n'est encore saisi pour cette période. | Aún no hay costes anotados en este periodo. | لم تُسجَّل تكاليف في هذه الفترة بعد.
+No expenses in this month. | Aucune dépense ce mois-ci. | No hay gastos en este mes. | لا توجد مصروفات في هذا الشهر.
+No purchases with prices yet. | Aucun achat avec prix pour l'instant. | Aún no hay compras con precio. | لا توجد مشتريات بأسعار بعد.
+Not added yet | Pas encore ajouté | Aún sin añadir | لم يُضف بعد
+Not known | Inconnu | Desconocido | غير معروفة
+Nothing in this period. | Rien pour cette période. | Nada en este periodo. | لا يوجد شيء في هذه الفترة.
+Nothing to pay. Everything written here is paid. | Rien à payer. Tout ce qui est saisi est payé. | Nada por pagar. Todo lo anotado está pagado. | لا يوجد ما يجب سداده. كل المسجل مدفوع.
+Online (e-menu) | En ligne (e-menu) | En línea (e-menú) | أونلاين (المنيو)
+Open accountant | Ouvrir la comptabilité | Abrir contabilidad | فتح المحاسبة
+Open management | Ouvrir la gestion | Abrir gestión | فتح الإدارة
+Other dates… | Autres dates… | Otras fechas… | تواريخ أخرى…
+Owed to | Dû à | Se debe a | مستحق لـ
+Paid back so far | Déjà remboursé | Devuelto hasta ahora | المسدد حتى الآن
+Paid in full | Payé en totalité | Pagado por completo | مدفوع بالكامل
+Paid so far | Déjà payé | Pagado hasta ahora | المدفوع حتى الآن
+Paid to | Payé à | Pagado a | مدفوع إلى
+Pay before | À payer avant | Pagar antes de | السداد قبل
+Press “Add this month's salaries” first | Appuyez d'abord sur « Ajouter les salaires de ce mois » | Pulse primero «Añadir los salarios de este mes» | اضغط أولًا «إضافة رواتب هذا الشهر»
+Print report | Imprimer le rapport | Imprimir informe | طباعة التقرير
+Profit | Bénéfice | Beneficio | الربح
+Profit and loss | Résultat | Pérdidas y ganancias | الأرباح والخسائر
+Purchases count on the day you bought them, so a big purchase lowers that period even if the goods are still in stock. Salaries and bills that cover months are spread over their days. | Les achats comptent le jour de l'achat : un gros achat réduit cette période même si la marchandise est encore en stock. Les salaires et les factures de plusieurs mois sont répartis sur leurs jours. | Las compras cuentan el día en que se hacen: una compra grande reduce ese periodo aunque la mercancía siga en existencias. Los salarios y las facturas de varios meses se reparten por días. | تُحسب المشتريات في يوم شرائها، فالشراء الكبير يقلل نتيجة الفترة حتى لو بقيت البضاعة في المخزون. أما الرواتب والفواتير التي تغطي أشهرًا فتُوزَّع على أيامها.
+Purchases from suppliers | Achats aux fournisseurs | Compras a proveedores | مشتريات من الموردين
+Rent | Loyer | Alquiler | الإيجار
+Run 25_accounting.sql in Supabase first. | Exécutez d'abord 25_accounting.sql dans Supabase. | Ejecute primero 25_accounting.sql en Supabase. | شغّل ملف 25_accounting.sql في Supabase أولًا.
+Salaries | Salaires | Salarios | الرواتب
+Salary | Salaire | Salario | الراتب
+Sales with VAT | Ventes avec TVA | Ventas con IVA | المبيعات مع الضريبة
+Sales without VAT | Ventes hors TVA | Ventas sin IVA | المبيعات بدون الضريبة
+Since the time before | Depuis la fois d'avant | Desde la vez anterior | مقارنة بالمرة السابقة
+Sold | Vendu | Vendido | المباع
+Still to pay | Reste à payer | Falta pagar | المتبقي للسداد
+Stock & usage | Stock et consommation | Existencias y consumo | المخزون والاستهلاك
+Supplier prices | Prix des fournisseurs | Precios de proveedores | أسعار الموردين
+Taken off | Retenu | Descontado | الخصم
+Taken off (advance, absence) | Retenu (avance, absence) | Descontado (anticipo, ausencia) | خصم (سلفة، غياب)
+Taken off is more than the salary | La retenue dépasse le salaire | El descuento supera el salario | الخصم أكبر من الراتب
+That day only | Ce jour seulement | Solo ese día | ذلك اليوم فقط
+1 month | 1 mois | 1 mes | شهر واحد
+3 months | 3 mois | 3 meses | 3 أشهر
+6 months | 6 mois | 6 meses | 6 أشهر
+1 year | 1 an | 1 año | سنة
+The cost of an item comes from its recipe and from what you paid suppliers in the last 90 days. “Not known” means the recipe or a purchase price is missing: a manager adds the recipe in Menu. Add-ons are in the sales but not in the cost of one. | Le coût vient de la recette et de ce que vous avez payé aux fournisseurs ces 90 derniers jours. « Inconnu » veut dire que la recette ou un prix d'achat manque : un gérant ajoute la recette dans Menu. Les suppléments sont dans les ventes mais pas dans le coût unitaire. | El coste sale de la receta y de lo pagado a proveedores en los últimos 90 días. «Desconocido» significa que falta la receta o un precio de compra: un gerente añade la receta en Menú. Los extras están en las ventas pero no en el coste de uno. | تكلفة الصنف من وصفته ومما دفعته للموردين في آخر 90 يومًا. «غير معروفة» تعني أن الوصفة أو سعر الشراء ناقص: يضيف المدير الوصفة من المنيو. الإضافات محسوبة في المبيعات وليست في تكلفة الحبة.
+The days just before | Les jours juste avant | Los días justo antes | الأيام التي قبلها مباشرة
+The last price of each supplier for the same item, from the purchases of the last 12 months. | Le dernier prix de chaque fournisseur pour le même article, selon les achats des 12 derniers mois. | El último precio de cada proveedor para el mismo artículo, según las compras de los últimos 12 meses. | آخر سعر لكل مورد للصنف نفسه، من مشتريات آخر 12 شهرًا.
+The paid amount is more than the total | Le montant payé dépasse le total | Lo pagado supera el total | المبلغ المدفوع أكبر من الإجمالي
+The same days last month | Les mêmes jours le mois dernier | Los mismos días del mes pasado | الأيام نفسها من الشهر الماضي
+The same days last year | Les mêmes jours l'an dernier | Los mismos días del año pasado | الأيام نفسها من العام الماضي
+This period | Cette période | Este periodo | هذه الفترة
+To receive | À recevoir | A recibir | الصافي المستحق
+To receive: | À recevoir : | A recibir: | الصافي المستحق:
+Transport | Transport | Transporte | النقل
+Use is counted from the recipes of what was sold. Counting stock and writing waste is done by a manager in Inventory. | La consommation vient des recettes de ce qui a été vendu. Le comptage du stock et les pertes sont faits par un gérant dans Inventaire. | El consumo se calcula con las recetas de lo vendido. El recuento y la merma los anota un gerente en Inventario. | يُحسب الاستهلاك من وصفات ما تم بيعه. جرد المخزون وتسجيل الهدر من عمل المدير في صفحة المخزون.
+Used | Utilisé | Usado | المستهلك
+VAT in the sales | TVA dans les ventes | IVA en las ventas | الضريبة ضمن المبيعات
+Water | Eau | Agua | الماء
+What is left | Ce qui reste | Lo que queda | المتبقي
+What we owe | Ce que nous devons | Lo que debemos | ما علينا
+Where the money comes from | D'où vient l'argent | De dónde viene el dinero | من أين تأتي الأموال
+Where the money goes | Où va l'argent | A dónde va el dinero | أين تذهب الأموال
+Works here now | Travaille ici actuellement | Trabaja aquí ahora | يعمل هنا الآن
+Worth | Valeur | Valor | القيمة
+Write here what isn't a supplier purchase or a salary: rent, electricity, internet, repairs… | Notez ici ce qui n'est ni un achat fournisseur ni un salaire : loyer, électricité, internet, réparations… | Anote aquí lo que no es compra a proveedor ni salario: alquiler, electricidad, internet, reparaciones… | سجّل هنا ما ليس شراءً من مورد ولا راتبًا: الإيجار، الكهرباء، الإنترنت، الإصلاحات…
+Write the amount | Écrivez le montant | Escriba el importe | اكتب المبلغ
+compared with | comparé à | comparado con | مقارنة مع
 `;
 
 // ---------- texts with a name or a number inside: [English, French, Spanish, Arabic] ----------
 // $1 is copied as it is; ~1 is translated too.
 const PATTERNS = [
+  [/^Copy (\d+) monthly bills as unpaid\? You can correct the amounts after\.$/, "Copier $1 facture(s) mensuelle(s) comme non payées ? Vous pourrez corriger les montants ensuite.", "¿Copiar $1 factura(s) mensual(es) como no pagadas? Después puede corregir los importes.", "نسخ الفواتير الشهرية ($1) كغير مدفوعة؟ يمكنك تصحيح المبالغ بعدها."],
   [/^Refund order #(\d+)$/, "Rembourser la commande n° $1", "Devolver el pedido n.º $1", "استرجاع الطلب رقم $1"],
   [/^Order #(\d+) refunded$/, "Commande n° $1 remboursée", "Pedido n.º $1 devuelto", "تم استرجاع الطلب رقم $1"],
   [/^Order #(\d+): was it refunded\?$/, "Commande n° $1 : a-t-elle été remboursée ?", "Pedido n.º $1: ¿se devolvió?", "الطلب رقم $1: هل تم استرجاعه؟"],

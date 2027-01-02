@@ -17,15 +17,17 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const money = (n) => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: curDec(A.biz?.currency), maximumFractionDigits: curDec(A.biz?.currency) });
 const qty = (n) => Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 3 });
 const isOwner = () => A.member?.role === "owner";
-const isAcc = () => A.member?.role === "accountant";
+// the accountant's panel: for an accountant always, for an owner or manager who chose "Accountant"
+const isAcc = () => A.member?.role === "accountant" || (ROLE_VIEWS[A.member?.role] && store.get("pos_mode") === "accountant");
+const ACC_VIEWS = ["money", "orders", "products", "usage", "purchases", "prices", "expenses", "salaries", "owed", "sessions"]; // admin-acc.js
 // which portal sections each role sees (the database enforces the same rules)
 const ROLE_VIEWS = {
   owner:      ["dashboard", "orders", "sessions", "menu", "inventory", "purchases", "branches", "staff", "receipt", "settings"],
   manager:    ["dashboard", "orders", "sessions", "menu", "inventory", "purchases", "branches", "staff", "receipt"],
   accountant: ["dashboard", "orders", "sessions", "inventory", "purchases"],
 };
-const canSee = (v) => (ROLE_VIEWS[A.member?.role] || []).includes(v);
-const store = { set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+const canSee = (v) => (isAcc() ? ACC_VIEWS : ROLE_VIEWS[A.member?.role] || []).includes(v);
+const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 // Days and times are always the shop's time (RZ, from receipt.js), like the database, whatever the computer's clock says.
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: RZ }); // YYYY-MM-DD
 const addDays = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
@@ -274,6 +276,10 @@ async function boot() {
   $("side-user").textContent = `${user.email} · ${m.role}` + (main?.store_no ? ` · Store ${main.store_no}` : "");
   document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("hidden", !canSee(a.dataset.view)));
   $("btn-cashier").classList.toggle("hidden", isAcc());
+  A.shops = shops;
+  $("btn-mode").classList.toggle("hidden", m.role === "accountant");
+  $("btn-mode").textContent = isAcc() ? "Open management" : "Open accountant";
+  $("btn-mode").onclick = () => { store.set("pos_mode", isAcc() ? "management" : "accountant"); location.hash = ""; location.reload(); };
   const start = location.hash.replace("#", "") || "dashboard";
   go(start);
 }
@@ -294,7 +300,7 @@ async function loadLookups() {
 // ---------- navigation ----------
 const VIEWS = {};
 function go(view) {
-  if (!VIEWS[view] || !canSee(view)) view = "dashboard";
+  if (!VIEWS[view] || !canSee(view)) view = isAcc() ? "money" : "dashboard";
   A.view = view;
   history.replaceState(null, "", "#" + view);
   document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("on", a.dataset.view === view));
@@ -418,7 +424,7 @@ VIEWS.dashboard = async () => {
 // =====================================================================
 VIEWS.orders = async () => {
   $("main").innerHTML = `
-    <div class="page-head"><h1>Orders</h1>${["owner", "manager"].includes(A.member?.role) ? `<button class="btn" id="o-pin">My refund PIN</button>` : ""}<button class="btn" id="o-export">Export Excel (CSV)</button></div>
+    <div class="page-head"><h1>Orders</h1>${["owner", "manager"].includes(A.member?.role) && !isAcc() ? `<button class="btn" id="o-pin">My refund PIN</button>` : ""}<button class="btn" id="o-export">Export Excel (CSV)</button></div>
     <div class="filters">${branchSelect("o-branch")}${rangeControls("o")}
       <select id="o-status"><option value="">All statuses</option><option value="paid">Completed</option><option value="changed">Changed</option><option value="void">Cancelled</option></select>
       <select id="o-type"><option value="">All types</option>${Object.entries(ORDER_TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
@@ -547,7 +553,7 @@ async function orderDetail(o) {
     ${changes.length ? `<div class="sub-h">Changes to this order</div>${changesHtml}` : ""}`;
   openModal({
     title: `Order #${o.order_no}`, html,
-    saveLabel: "Cancel order", hideSave: o.status !== "paid" || !!refund,
+    saveLabel: "Cancel order", hideSave: isAcc() || o.status !== "paid" || !!refund,
     onSave: async () => {
       if (!confirm(`Cancel order #${o.order_no}? Stock will be returned.`)) throw new Error("Nothing was changed");
       await q(db.rpc("void_order", { p_order_id: o.id }));
@@ -1004,7 +1010,7 @@ async function purchaseDetail(p) {
     saveLabel: "Update payment",
     onSave: async () => {
       await q(db.rpc("update_purchase_payment", { p_purchase_id: p.id, p_paid_amount: val("paid") ?? 0, p_payment_method: val("method") }));
-      toast("Payment updated"); VIEWS.purchases();
+      toast("Payment updated"); VIEWS[A.view === "owed" ? "owed" : "purchases"]();
     },
   });
 }
@@ -1058,7 +1064,7 @@ VIEWS.staff = async () => {
     q(db.from("business_members").select("*").eq("business_id", A.biz.id).order("created_at")),
     q(db.from("staff_invites").select("*").eq("business_id", A.biz.id).order("created_at")),
   ]);
-  const roleLabel = { owner: "Owner", manager: "Manager", cashier: "Cashier" };
+  const roleLabel = { owner: "Owner", manager: "Manager", supervisor: "Supervisor", accountant: "Accountant", cashier: "Cashier" };
   $("main").innerHTML = `
     <div class="page-head"><h1>Staff</h1><button class="btn primary" id="s-add">+ Add staff by email</button></div>
     <p class="muted small">Add a cashier or manager by their email. If they already have an account they get access right away;
@@ -1096,7 +1102,7 @@ VIEWS.staff = async () => {
 };
 
 function staffForm(m = null) {
-  const roles = isOwner() ? [["cashier", "Cashier — sells only"], ["manager", "Manager — portal + selling"]] : [["cashier", "Cashier — sells only"]];
+  const roles = isOwner() ? [["cashier", "Cashier — sells only"], ["manager", "Manager — portal + selling"], ["accountant", "Accountant — money and reports only"]] : [["cashier", "Cashier — sells only"]];
   const branches = [["", "All branches"], ...A.branches.filter((b) => b.is_active).map((b) => [b.id, b.name])];
   openModal({
     title: m ? `Edit ${m.email}` : "Add staff",

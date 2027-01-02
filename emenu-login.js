@@ -5,11 +5,11 @@ const Login = (() => {
   const { SUPABASE_URL, SUPABASE_ANON_KEY } = window.POS_CONFIG;
   const KEY = "em_login";
   const T = {
-    ar: { hi: "أهلاً ", who: "عرّفنا باسمك", who2: "مرة واحدة فقط، ويبقى اسمك مع رقمك في كل طلباتك.", first: "الاسم الأول", last: "الاسم الأخير", save: "حفظ ومتابعة", badname: "اكتب الاسم الأول والأخير", title: "تأكيد رقم الجوال", sent: "أرسلنا رمزاً من 6 أرقام إلى ", code: "رمز التحقق", ok: "تأكيد", again: "إرسال رمز جديد", in: "إرسال رمز جديد بعد ", back: "تغيير الرقم", sending: "نرسل الرمز…",
+    ar: { hi: "أهلاً ", who: "عرّفنا باسمك", who2: "يبقى اسمك مع رقمك في كل طلباتك، ويمكن تغييره مرة كل 7 أيام.", locked: "تقدر تغيّر الاسم مرة كل 7 أيام.", first: "الاسم الأول", last: "الاسم الأخير", save: "حفظ ومتابعة", badname: "اكتب الاسم الأول والأخير", title: "تأكيد رقم الجوال", sent: "أرسلنا رمزاً من 6 أرقام إلى ", code: "رمز التحقق", ok: "تأكيد", again: "إرسال رمز جديد", in: "إرسال رمز جديد بعد ", back: "تغيير الرقم", sending: "نرسل الرمز…",
       once: "نطلب الرمز مرة واحدة فقط، وتبقى مسجلاً على هذا الجهاز.", offers: "أرسلوا لي عروض ", offers2: " (اختياري، وتقدر توقفها من طلباتي)",
       wrong: "الرمز غير صحيح. المحاولات المتبقية: ", expired: "انتهى هذا الرمز. اطلب رمزاً جديداً.", many: "طلبت رموزاً كثيرة. حاول بعد ساعة.", full: "تعذر إرسال الرموز الآن. تواصل مع المحل.", send: "تعذر إرسال الرمز. حاول مرة أخرى بعد قليل.", off: "تعذر إرسال الرموز الآن. تواصل مع المحل.",
       phone: "أكمل رقم الجوال: 8 أرقام بعد 05", six: "اكتب الرمز من 6 أرقام", net: "تعذر الاتصال. تأكد من الإنترنت وحاول مرة أخرى." },
-    en: { hi: "Hello ", who: "What's your name?", who2: "Only once. Your name stays with your number for all your orders.", first: "First name", last: "Last name", save: "Save and continue", badname: "Write your first and last name", title: "Confirm your number", sent: "We sent a 6-digit code to ", code: "SMS code", ok: "Confirm", again: "Send a new code", in: "Send a new code in ", back: "Change number", sending: "Sending the code…",
+    en: { hi: "Hello ", who: "What's your name?", who2: "Your name stays with your number for all your orders. You can change it once every 7 days.", locked: "The name can be changed once every 7 days.", first: "First name", last: "Last name", save: "Save and continue", badname: "Write your first and last name", title: "Confirm your number", sent: "We sent a 6-digit code to ", code: "SMS code", ok: "Confirm", again: "Send a new code", in: "Send a new code in ", back: "Change number", sending: "Sending the code…",
       once: "We ask only once. You stay signed in on this phone.", offers: "Send me offers from ", offers2: " (optional, you can stop it in My orders)",
       wrong: "That code isn't right. Tries left: ", expired: "This code has ended. Ask for a new one.", many: "Too many codes were requested. Try again in an hour.", full: "We can't send codes right now. Please contact the shop.", send: "The code wasn't sent. Try again in a moment.", off: "We can't send codes right now. Please contact the shop.",
       phone: "Complete the mobile number: 8 digits after 05", six: "Type the 6-digit code", net: "Can't connect. Check your internet and try again." },
@@ -39,7 +39,7 @@ const Login = (() => {
     const me = get(); if (!me?.token) return null;
     const r = await rpc("emenu_me", { p_token: me.token });
     if (!r) { clear(); return null; }
-    save({ token: me.token, phone: r.phone, first: r.first_name || "", last: r.last_name || "" });
+    save({ token: me.token, phone: r.phone, first: r.first_name || "", last: r.last_name || "", from: r.name_from || null });
     return get();
   }
   let waitUntil = {}; // by number: when a new code may be asked for
@@ -66,9 +66,9 @@ const Login = (() => {
         $("#n-save").disabled = true;
         try {
           const r = await rpc("emenu_save_name", { p_token: get()?.token, p_first: first, p_last: last });
-          save({ ...get(), first: r.first_name, last: r.last_name });
+          save({ ...get(), first: r.first_name, last: r.last_name, from: r.name_from || null });
           done();
-        } catch (x) { if ($("#n-err")) { $("#n-err").textContent = /first and last/.test(x.message) ? t.badname : t.net; $("#n-save").disabled = false; } }
+        } catch (x) { if ($("#n-err")) { $("#n-err").textContent = /first and last/.test(x.message) ? t.badname : /7 days/.test(x.message) ? t.locked : t.net; $("#n-save").disabled = false; } }
       };
     },
     async out() { const k = get()?.token; clear(); if (k) await rpc("emenu_sign_out", { p_token: k }).catch(() => {}); },

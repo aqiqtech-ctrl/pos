@@ -1,12 +1,16 @@
 // Aqiq Tech POS: Supabase Edge Function "emenu-pay"
-// Asks Moyasar directly whether a payment is real, then marks the order paid.
-// Called by menu.html after payment, and by the Moyasar webhook.
-// Nothing in the request is trusted except the payment id, which is looked up at Moyasar.
+// Makes sure a payment is real, then marks the order paid. There are two ways to be sure:
+//   1. Moyasar's own message (webhook), proved by the secret token that only Moyasar and this function know.
+//      Real money works this way: a live secret key needs a fixed server address, which Supabase doesn't have.
+//   2. Asking Moyasar about the payment id with the secret key. Test payments work this way too.
+// menu.html only sends a payment id and asks what happened. Nothing else it says is believed.
+// A shop with a live key accepts only live payments, so a test card can never confirm a real order.
 //
 // Secrets (Supabase, Edge Functions, Secrets):
 //   MOYASAR_SECRET_KEY          used for every shop that has no key of its own
 //   MOYASAR_SECRET_KEY_577420   Delamo Café's own Moyasar account
 //   MOYASAR_SECRET_KEY_563632   Delamo Fast Food's own Moyasar account
+//   MOYASAR_WEBHOOK_TOKEN       the webhook's Secret Token. A shop with its own account: MOYASAR_WEBHOOK_TOKEN_577420
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -22,6 +26,14 @@ const PREFIX = "MOYASAR_SECRET_KEY";
 // the Moyasar key of one shop: its own, or the shared one
 const keyOf = (store: unknown) =>
   ((/^\d{6}$/.test(String(store)) && Deno.env.get(`${PREFIX}_${store}`)) || Deno.env.get(PREFIX) || "").trim();
+const tokenOf = (store: unknown) =>
+  ((/^\d{6}$/.test(String(store)) && Deno.env.get(`MOYASAR_WEBHOOK_TOKEN_${store}`)) || Deno.env.get("MOYASAR_WEBHOOK_TOKEN") || "").trim();
+const same = (a: string, b: string) => { // takes the same time whether the first letter or the last one is wrong
+  if (b.length < 20 || a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+};
 const allKeys = () => [...new Set(Object.entries(Deno.env.toObject())
   .filter(([k]) => k === PREFIX || /^MOYASAR_SECRET_KEY_\d{6}$/.test(k)).map(([, v]) => v.trim()).filter(Boolean))];
 
@@ -58,53 +70,65 @@ Deno.serve(async (req: Request) => {
     return reply({ ok: true });
   }
 
-  // The menu asks this before showing the card form: is this shop's secret key a test key or a live one?
-  // It stops a customer from paying real money while the server still has the test key.
-  if (body?.check) {
-    const k = keyOf(body.check);
-    return reply({ mode: k.startsWith("sk_live_") ? "live" : k.startsWith("sk_test_") ? "test" : "none" });
-  }
+  // The menu asks this before showing the card form: can this shop's real payments be confirmed?
+  // It stops a customer from paying real money before the webhook is set up.
+  if (body?.check) return reply({ mode: tokenOf(body.check) ? "live" : keyOf(body.check).startsWith("sk_test_") ? "test" : "none" });
 
   const id = String(body?.payment_id ?? body?.data?.id ?? "");
   if (!UUID.test(id)) return reply({ error: "Bad payment id" }, 400);
 
-  const keys = allKeys();
-  if (!keys.length) {
-    console.error("MOYASAR_SECRET_KEY is missing");
-    return reply({ error: "Payment is not set up" }, 500);
-  }
-
-  try {
-    // find which of our Moyasar accounts has this payment
-    // deno-lint-ignore no-explicit-any
-    let p: any = null, from = "", trouble = "";
-    for (const k of keys) {
-      const res = await fetch(`https://api.moyasar.com/v1/payments/${id}`, { headers: { Authorization: "Basic " + btoa(k + ":") } });
-      if (res.ok) { p = await res.json(); from = k; break; }
-      if (res.status !== 404) trouble = `Moyasar answered ${res.status}`;
-    }
-    if (!p) {
-      if (trouble) throw new Error(trouble);
-      return reply({ error: "Payment not found" }, 404);
-    }
-
-    const orderId = String(p?.metadata?.order_id ?? "");
-    if (p.status !== "paid") return reply({ status: p.status, order_id: UUID.test(orderId) ? orderId : null });
-    // a payment that has nothing to do with the e-menu
-    if (!UUID.test(orderId)) return reply({ status: "paid", result: "not_emenu" });
-
-    // the money must be in the account of the shop that makes the order
-    const store = await dbCall("emenu_order_store", { p_order_id: orderId });
-    if (store && keyOf(store) !== from) {
-      console.error("Payment needs attention: paid into another shop's account", p.id, "order", orderId);
-      return reply({ status: "paid", result: "wrong_account" });
-    }
-
+  // deno-lint-ignore no-explicit-any
+  const markPaid = async (p: any, orderId: string) => {
     const out = await dbCall("emenu_mark_paid", {
       p_order_id: orderId, p_payment_id: p.id, p_amount_halalas: p.amount, p_currency: p.currency,
     });
     if (out.result !== "paid") console.error("Payment needs attention:", p.id, out.result);
     return reply({ status: "paid", ...out });
+  };
+
+  try {
+    // ---------- 1. Moyasar's own message ----------
+    if (typeof body?.secret_token === "string" && body?.data && tokenOf("")) {
+      const p = body.data, orderId = String(p?.metadata?.order_id ?? "");
+      const shop = UUID.test(orderId) ? await dbCall("emenu_order_pay", { p_order_id: orderId }) : null;
+      if (!same(body.secret_token, tokenOf(shop?.store))) return reply({ error: "Wrong token" }, 401);
+      if (body.type !== "payment_paid" || p.status !== "paid" || !shop) return reply({ result: "ignored" });
+      if ((body.live === true) !== shop.live) {
+        console.error("Ignored: a", body.live === true ? "live" : "test", "payment for a shop in the other mode", p.id);
+        return reply({ result: "wrong_mode" });
+      }
+      return await markPaid(p, orderId);
+    }
+
+    // ---------- 2. The customer's page asks ----------
+    const known = await dbCall("emenu_payment_state", { p_payment_id: id });
+    if (known) return reply({ status: "paid", ...known });
+
+    // find which of our Moyasar accounts has this payment
+    // deno-lint-ignore no-explicit-any
+    let p: any = null, from = "", trouble = "";
+    for (const k of allKeys()) {
+      const res = await fetch(`https://api.moyasar.com/v1/payments/${id}`, { headers: { Authorization: "Basic " + btoa(k + ":") } });
+      if (res.ok) { p = await res.json(); from = k; break; }
+      if (res.status !== 404) trouble = `Moyasar answered ${res.status}`;
+    }
+    if (!p) {
+      if (trouble) console.warn(trouble);
+      return reply({ status: "waiting" }); // a live payment: Moyasar's message is on its way
+    }
+
+    const orderId = String(p?.metadata?.order_id ?? "");
+    if (p.status !== "paid") return reply({ status: p.status, order_id: UUID.test(orderId) ? orderId : null });
+    // a payment that has nothing to do with the e-menu
+    const shop = UUID.test(orderId) ? await dbCall("emenu_order_pay", { p_order_id: orderId }) : null;
+    if (!shop) return reply({ status: "paid", result: "not_emenu" });
+
+    // the money must be in the account of the shop that makes the order, and real money when the shop is live
+    if (keyOf(shop.store) !== from || from.startsWith("sk_live_") !== shop.live) {
+      console.error("Payment needs attention: another account or another mode", p.id, "order", orderId);
+      return reply({ status: "paid", result: "wrong_account" });
+    }
+    return await markPaid(p, orderId);
   } catch (e) {
     console.error(e);
     return reply({ error: "Could not confirm the payment yet" }, 502); // Moyasar will send it again

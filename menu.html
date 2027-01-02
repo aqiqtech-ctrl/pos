@@ -570,15 +570,15 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function confirmPayment(paymentId) {
   drawState(() => `<h2>${t("confirming")}</h2>`);
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 30; i++) { // Moyasar's message normally takes seconds
     if (i) await wait(2500);
     let r;
     try {
       const res = await fetch(`${SUPABASE_URL}/functions/v1/emenu-pay`, { method: "POST",
         headers: { apikey: SUPABASE_ANON_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ payment_id: paymentId }) });
       r = await res.json();
-      if (!res.ok) continue;
-    } catch { continue; }
+      if (!res.ok) { if (i >= 6) break; continue; }
+    } catch { if (i >= 6) break; continue; }
     if (r.status === "paid" && r.result === "paid") {
       branchId = r.branch_id;
       store.del("em_cart_" + branchId);
@@ -587,7 +587,9 @@ async function confirmPayment(paymentId) {
       return showOrder(r.order_id);
     }
     if (r.status === "paid") return drawState(() => `<h2>${t("help")}</h2><p>${t("help2")}</p><p dir="ltr"><b>${esc(paymentId)}</b></p>`);
-    if (["failed", "canceled", "voided", "refunded", "abandoned"].includes(r.status))
+    // the bank said no: there will be no message to wait for
+    const said = r.status === "waiting" ? new URLSearchParams(location.search).get("status") : r.status;
+    if (["failed", "canceled", "voided", "refunded", "abandoned"].includes(said))
       return drawState(() => `<h2>${t("failed")}</h2><p class="muted">${t("failed2")}</p><button class="main center" id="st-menu">${t("retry")}</button>`);
   }
   drawState(() => `<h2>${t("slow")}</h2><p>${t("slow2")}</p><p dir="ltr"><b>${esc(paymentId)}</b></p><button class="main center" id="st-check">${t("check")}</button>`);
